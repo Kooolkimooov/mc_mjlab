@@ -11,8 +11,9 @@ from typing import cast
 from mjlab.rl import RslRlVecEnvWrapper
 
 from mc_mjlab.actions.mc_rtc_residual_action import McRtcResidualActionCfg
-from mc_mjlab.bridge.config import get_controller_name
+from mc_mjlab.bridge.config import get_controller_name, get_main_robot_name
 from mc_mjlab.rl.controller_artifacts import collect_controller_artifacts
+from mc_mjlab.robots.robot_module import get_robot_module
 from mc_mjlab.utils.controller_install import (
   controller_config_paths,
   user_controller_config_paths,
@@ -57,9 +58,16 @@ def collect_controller_provenance(env: RslRlVecEnvWrapper) -> dict:
   )
   return {
     "controller_name": controller_name,
+    "robot_module": _main_robot_module(project_cfg),
     "files": records,
     "artifacts": collect_controller_artifacts(controller_name),
   }
+
+
+def _main_robot_module(project_cfg: Path) -> str:
+  """The module name mc_rtc keys the main robot's controller files by."""
+  name = get_robot_module(get_main_robot_name(project_cfg)).name
+  return name.decode() if isinstance(name, bytes) else str(name)
 
 
 def materialize_provenance(provenance: dict, log_dir: Path) -> None:
@@ -68,6 +76,7 @@ def materialize_provenance(provenance: dict, log_dir: Path) -> None:
   output_dir.mkdir(parents=True, exist_ok=True)
   manifest = {
     "controller_name": provenance["controller_name"],
+    "robot_module": provenance.get("robot_module"),
     "files": [],
     "artifacts": provenance.get("artifacts", []),
   }
@@ -82,21 +91,48 @@ def materialize_provenance(provenance: dict, log_dir: Path) -> None:
   (output_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
-def provenance_signature(provenance: dict) -> tuple:
+def provenance_signature(provenance: dict, robot_module: str | None = None) -> tuple:
   """Reduce provenance to the values that affect reproducibility."""
+  robot_module = robot_module or provenance.get("robot_module")
+  controller_name = provenance["controller_name"]
+
   # Both sides are reduced here, so an absent file is simply not a record: a role
   # added after a checkpoint leaves it loadable, while a file appearing under one
   # still trips the comparison. docs/coupling.md#user_controller_config_paths
-  files = tuple(
-    (record["role"], record["sha256"])
+  files = sorted(
+    (_record_key(record), record["sha256"])
     for record in provenance["files"]
-    if record["present"]
+    if record["present"] and _configures(record, controller_name, robot_module)
   )
   artifacts = tuple(record["sha256"] for record in provenance.get("artifacts", []))
-  return provenance["controller_name"], files, artifacts
+  return controller_name, tuple(files), artifacts
 
 
 def provenance_matches(saved: dict, current: dict) -> bool:
   """Compare binaries when recorded while preserving older checkpoints."""
   width = 3 if "artifacts" in saved else 2
-  return provenance_signature(saved)[:width] == provenance_signature(current)[:width]
+  # The active robot decides for both: a checkpoint never recorded its own.
+  robot_module = current.get("robot_module")
+  return (
+    provenance_signature(saved, robot_module)[:width]
+    == provenance_signature(current, robot_module)[:width]
+  )
+
+
+def _record_key(record: dict) -> tuple[str, str]:
+  """Name a record by role and file, never by its position in a directory listing."""
+  role, _, index = record["role"].rpartition("_")
+  if not index.isdigit() or "source" not in record:
+    return record["role"], ""
+  return role, Path(record["source"]).name
+
+
+def _configures(record: dict, controller_name: str, robot_module: str | None) -> bool:
+  """Whether mc_rtc reads this file when the main robot is this module."""
+  if robot_module is None or "source" not in record:
+    return True
+  source = Path(record["source"])
+  per_robot = source.parent.name == controller_name and record["role"].startswith(
+    ("controller_config_", "user_controller_config_")
+  )
+  return not per_robot or source.stem == robot_module

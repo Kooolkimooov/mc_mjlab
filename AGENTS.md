@@ -34,6 +34,9 @@ one period in exchange for overlapping the solve with the GPU sim.
   Source Git commits are recorded when the build tree identifies them. The
   custom runner rejects a mismatch;
   do not bypass that check and call the result an evaluation of the same policy.
+  Of a controller's per-robot files only the main robot's counts, so another
+  robot's config appearing in the install does not invalidate a checkpoint.
+  docs/coupling.md#provenance_signature
 - The mjlab dependency source is a per-machine choice (README "mjlab
   dependency"): PyPI by default, or an editable `../mjlab` checkout via a
   `[tool.uv.sources]` block that must NOT be committed. `uv.lock` is

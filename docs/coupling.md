@@ -248,6 +248,45 @@ controller starts reading configuration from a third location.
 installed directories only. `~/.config/mc_rtc/controllers/` was empty on the
 development machine, so nothing had yet diverged.
 
+
+## provenance_signature
+
+**Current:** a controller-configuration record is named by its role and file
+name, never by its index in the directory listing, and a per-robot file
+(`<Controller>/<module>.yaml`, installed or under `~/.config/mc_rtc`) counts only
+when `<module>` is the main robot's module name. The collector records that name
+as `robot_module` (`hrp5_p` for HRP5P, `jvrc1` for JVRC1); `provenance_matches`
+applies the *current* one to both sides, since older checkpoints never recorded
+theirs. `etc/<Controller>.yaml`, the project and user `mc_rtc.yaml`, the PD gains
+and the binaries compare as before. Without a `robot_module` every per-robot
+file still counts.
+
+This follows mc_rtc: `MCController` loads
+`<loading_location>/<name>/<robot.module().name>.{conf,yaml,yml}` and the same
+under the user directory, for each robot it loads
+(`MCController.cpp`, `load_robot_config`, `robot_config`).
+
+**Known gap:** mc_rtc does that for *every* loaded robot, not only the main one.
+LocomanipController also loads `ground` (`env/ground`) and `obj` (`LMC/Cart`), so
+a per-robot file named after one of those modules would take effect unseen.
+None is installed today (the directory holds `g1_23dof`, `g1_29dof`, `hrp5_p`,
+`jvrc1`). Closing it needs the loaded robots' module names from the native host,
+which exports none.
+
+**Re-measure if:** mc_rtc changes `robot_config`'s search path or its
+`load_robot_config_with_module_name` default, or a per-robot file appears for a
+non-main robot a controller loads.
+
+**History:**
+- 2026-11-10 -- replaced the `(controller_config_<index>, sha256)` signature.
+  `g1_23dof.yaml` and `g1_29dof.yaml`, installed 2026-11-09 into
+  `LocomanipController/`, shifted every index and added two records, so
+  `model_1180` was refused (`campaign-credit-s42` validation 200,
+  `ReferenceUnavailable`) although the project and user YAML, PD gains,
+  `hrp5_p.yaml`, `LocomanipController.yaml` and both binaries hashed identically.
+  Under the new rule the checkpoint matches the installation on those five
+  files, and editing `hrp5_p.yaml`'s hash still mismatches.
+
 ## object-state-feedback
 
 **Current:** the object block is 16 doubles per controller object -- position, xyzw
