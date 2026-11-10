@@ -8,6 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import _scripts_path  # noqa: F401
 import torch
 import yaml
 from evaluation.rollout import managed_env

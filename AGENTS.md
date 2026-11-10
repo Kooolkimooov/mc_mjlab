@@ -340,6 +340,9 @@ From mjlab down to mc_rtc:
   names, so automatic resume cannot cross control modes.
 - `scripts/` — the measurement and maintenance tools, and **not** part of the
   wheel: `[tool.scikit-build.wheel] packages` ships `src/mc_mjlab` only. The
+  locomanip-only ones sit in `scripts/locomanip/` and reach `evaluation` through
+  `_scripts_path`; scripts never import each other
+  (docs/evaluation.md#scriptslocomanip). The
   analysis machinery those scripts share lives in `scripts/evaluation/`, a
   package on pytest's `pythonpath` rather than in the library, because its only
   callers are the scripts and the tests: `rollout` (environment lifecycle,

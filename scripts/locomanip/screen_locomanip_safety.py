@@ -7,11 +7,13 @@ import json
 import subprocess
 from pathlib import Path
 
+import _scripts_path  # noqa: F401
 import yaml
+from evaluation.locomanip_promotion import select_candidate
 
 SCREEN_MILESTONES = (200, 400, 600, 800)
 EVALUATOR = Path(__file__).resolve().with_name("evaluate_locomanip_safety.py")
-REPO_ROOT = EVALUATOR.parent.parent
+REPO_ROOT = EVALUATOR.parents[2]
 
 
 def checkpoint_steps(run_dir: Path) -> tuple[int, ...]:
@@ -29,21 +31,6 @@ def checkpoint_steps(run_dir: Path) -> tuple[int, ...]:
     raise ValueError(f"final checkpoint is missing from {run_dir}")
   milestones = [step for step in SCREEN_MILESTONES if step in available]
   return tuple(dict.fromkeys([*milestones, final]))
-
-
-def select_candidate(reports: dict[int, dict]) -> int | None:
-  """Choose the strongest improving screen with no per-mass regression."""
-  eligible = [
-    (step, report["pooled"]["relative_reduction"])
-    for step, report in reports.items()
-    if report["complete_matched_data"]
-    and report["per_mass_protection"]
-    and report["no_mass_regression"]
-    and report["pooled"] is not None
-    and report["pooled"]["relative_reduction"] is not None
-    and report["pooled"]["relative_reduction"] > 0
-  ]
-  return max(eligible, key=lambda item: item[1])[0] if eligible else None
 
 
 def main() -> None:

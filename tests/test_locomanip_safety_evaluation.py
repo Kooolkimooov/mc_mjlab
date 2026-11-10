@@ -11,10 +11,9 @@ from evaluation.locomanip_inputs import (
   condition_id,
   draw_encoder_bias,
 )
-from evaluation.locomanip_promotion import summarize_safety
+from evaluation.locomanip_promotion import select_candidate, summarize_safety
 from evaluation.locomanip_retries import retry_cohort
 from evaluation.locomanip_schedules import ForceSchedule, reactive_conditions
-from screen_locomanip_safety import select_candidate
 
 
 def step(schedule: ForceSchedule, time: float, lag: float, hold: bool = True) -> bool:

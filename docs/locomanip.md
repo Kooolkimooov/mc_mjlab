@@ -73,7 +73,7 @@ alone), and `tasks/locomanip/profiles.py`'s two scene values -- where the cart
 stands and which MuJoCo bodies are the hands.
 
 `DemoFSM` survives as the probe's lever rather than the demo's:
-`scripts/probe_hand_wrench_adaptation.py` reads the installed FSM back and
+`scripts/locomanip/probe_hand_wrench_adaptation.py` reads the installed FSM back and
 re-emits it as a `DemoFSM` with one state's `HandWrenchAdaptation` changed
 (#HandWrenchAdaptation), which is the only way a script can vary a state config
 without writing into the workspace.
@@ -243,7 +243,7 @@ robot's initial stance moves.
 
 ## HRP5P Locomanip cart acceptance
 
-**Current:** Run `uv run python scripts/verify_locomanip.py`. It disables automatic
+**Current:** Run `uv run python scripts/locomanip/verify_locomanip.py`. It disables automatic
 reset, records a JSONL transition trace, and requires five complete cycles plus
 the physical pose, displacement, contact, release, upright, health, and two-second
 hold gates. Run `--cycles 1 --isolation` separately for the two-environment shared
@@ -331,7 +331,7 @@ push the cart. Per joint, on HRP5P:
 here would throw away two to five times the authority on exactly the joints that
 do the work.
 
-**Measured, not assumed.** `scripts/probe_locomanip_authority.py` holds one
+**Measured, not assumed.** `scripts/locomanip/probe_locomanip_authority.py` holds one
 environment at zero residual beside constant full-clip arms on the same cart
 mass, and reports how far the cart travelled in 16 s (about 5.5 s of it holding):
 
@@ -553,7 +553,7 @@ change nothing), CUDA graph capture, the event's mode, or the `cart_floor` pair.
 
 **Why not below 10 kg: Grasp shoves a light cart off the hands.** One
 zero-action HRP5P position-task cycle per mass, seed 42, encoder bias removed,
-episode cap lifted to 90 s (`scripts/verify_locomanip.py` trace), 2026-10-10:
+episode cap lifted to 90 s (`scripts/locomanip/verify_locomanip.py` trace), 2026-10-10:
 
 | | 1.5 kg | 3 kg | 10 kg |
 | --- | --- | --- | --- |
@@ -1469,7 +1469,7 @@ controller and workspace before treating a longer rollout as a reward test.
 controller joint-position error among the actor observations; none is in the
 cfg at `ea6c006`. When they left was not traced.
 
-**Runtime check, 2026-10-09, later:** `scripts/verify_locomanip.py --cycles 1`
+**Runtime check, 2026-10-09, later:** `scripts/locomanip/verify_locomanip.py --cycles 1`
 in that setup (zero action, fixed 10 kg, seed 42, encoder bias removed) did
 *not* reproduce the fall. The feedback task completed at 47.66 s with cart error
 0.144 m and 0.25 degrees, 1.166 m forward and minimum root height 0.7227 m; the
@@ -1482,7 +1482,7 @@ because `task_complete` now truncates the episode on the completion step.
 
 **Current:** `51.66` s (2583 policy steps): the slowest completion of a
 successful push measured on 2026-10-13 plus a 2 s margin. One-cycle
-`scripts/verify_locomanip.py --isolation` runs (72 s cap), HRP5P feedback task,
+`scripts/locomanip/verify_locomanip.py --isolation` runs (72 s cap), HRP5P feedback task,
 zero action, seed 42, encoder bias removed, one run each, on LocomanipController
 `7713446` (`reachDuration` 2.5 s): `Locomanip::complete` rose at 49.66 s at
 10 kg and 49.26 s at 500 kg. Under the previous 49.66 s cap the 10 kg completion
@@ -1780,11 +1780,11 @@ Existing position-residual and walking-feedback checkpoints keep their original
 interfaces.
 
 What was checked on 2026-09-18, all under
-`logs/locomanip/feedback-validation/`. `scripts/smoke_locomanip_feedback.py`
+`logs/locomanip/feedback-validation/`. `scripts/locomanip/smoke_locomanip_feedback.py`
 took each robot to Hold at zero feedback, ran two PPO updates and reloaded the
 checkpoint into a fresh runner: six action dimensions, 507/628 observations on
 HRP5P and 489/610 on JVRC1, finite gradients and losses, bit-exact reload.
-`scripts/verify_locomanip.py --task position` and `--task feedback` ran the same
+`scripts/locomanip/verify_locomanip.py --task position` and `--task feedback` ran the same
 cycle at a fixed 10 kg cart with no encoder bias: HRP5P's two runs differ by
 0.6 mm of cart travel and 4 mm laterally, and both miss the demo's 0.15 m
 position gate by the same hair (0.1506 m against 0.1518 m). JVRC1 never finishes
@@ -1811,7 +1811,7 @@ not clear the floor; see [AuthorityTrace](#authoritytrace) for the numbers.
 
 ## AuthorityTrace
 
-**Current:** `scripts/probe_locomanip_authority.py --task feedback` excites each
+**Current:** `scripts/locomanip/probe_locomanip_authority.py --task feedback` excites each
 selected hand-force component in both directions at normalized amplitudes 0.1,
 0.5 and 1.0 (5, 25 and 50 N).
 `--channel` selects one component; its default covers all six. Three zero rows

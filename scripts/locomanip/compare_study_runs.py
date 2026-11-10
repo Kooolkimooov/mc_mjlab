@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
+import _scripts_path  # noqa: F401
 from evaluation.study_repeatability import compare_sources, load_sources, run_timing
 
 

@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import importlib.metadata
 import json
-import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
 
+import _scripts_path  # noqa: F401
 import mjlab  # noqa: F401
 import torch
+from evaluation.identity import file_identity, revision
 from mjlab.rl import RslRlVecEnvWrapper
 from mjlab.tasks.registry import load_env_cfg
 
@@ -29,28 +29,6 @@ REFERENCES = {
 }
 
 
-def file_identity(path: Path) -> dict:
-  """Hash exact artifact bytes without storing checkpoint contents in Git."""
-  if not path.is_file():
-    return {"path": str(path.resolve()), "present": False}
-  with path.open("rb") as stream:
-    digest = hashlib.file_digest(stream, "sha256").hexdigest()
-  return {"path": str(path.resolve()), "present": True, "sha256": digest}
-
-
-def revision(path: Path) -> dict:
-  """Record a checkout revision and tracked worktree changes separately."""
-
-  def git(*args: str) -> str:
-    return subprocess.check_output(["git", "-C", str(path), *args], text=True).strip()
-
-  return {
-    "path": str(path.resolve()),
-    "head": git("rev-parse", "HEAD"),
-    "status": git("status", "--short", "--untracked-files=no"),
-  }
-
-
 def main() -> None:
   """Write reproducible identities and distinguish provenance from load validation."""
   parser = argparse.ArgumentParser(description=__doc__)
@@ -60,7 +38,7 @@ def main() -> None:
   provenance = collect_controller_provenance(
     cast(RslRlVecEnvWrapper, SimpleNamespace(unwrapped=SimpleNamespace(cfg=cfg)))
   )
-  root = Path(__file__).resolve().parents[1]
+  root = Path(__file__).resolve().parents[2]
   runs = (
     root / "logs/rsl_rl/Mc-Mjlab-Locomanip-Locomanipcontroller-Hrp5P-Position-Residual"
   )

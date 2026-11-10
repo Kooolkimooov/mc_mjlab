@@ -86,12 +86,12 @@ testpaths = ["tests"]
 # `scripts/evaluation` is repository-only and not in the wheel, so it is reached
 # by path, not by install. The ty entry below must match or it reports every
 # `evaluation.*` import unresolved.
-pythonpath = ["scripts"]
+pythonpath = ["scripts", "scripts/locomanip"]
 
 [tool.ty.environment]
 # `tests` too: pytest puts the test directory on `sys.path` itself, so a suite
 # importing another suite's helpers resolves there but not for ty.
-extra-paths = ["scripts", "tests"]
+extra-paths = ["scripts", "scripts/locomanip", "tests"]
 
 [tool.ruff]
 src = ["src"]

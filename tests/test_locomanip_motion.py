@@ -9,9 +9,9 @@ from typing import TYPE_CHECKING, Any, cast
 import pytest
 import torch
 from conftest import requires_controller
+from evaluation.motion_probe import motion_checks
 from mjlab.managers.reward_manager import RewardManager, RewardTermCfg
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg
-from probe_locomanip_motion import _checks
 
 from mc_mjlab.actions.mc_rtc_residual_joint_position_actions import (
   McRtcResidualJointPositionAction,
@@ -195,15 +195,15 @@ def test_probe_rejects_an_incomplete_hold_and_incorrect_native_delivery() -> Non
       {**frame, "time_s": 80.0, "applied_scale": 1.0},
     ],
   ]
-  assert all(_checks(samples, 4.0).values())
+  assert all(motion_checks(samples, 4.0).values())
   samples[2][-1]["applied_scale"] = 0.5
-  assert not _checks(samples, 4.0)["post_hold_requested_scale_observed"]
-  assert all(_checks(samples, 4.0, resume_scale=0.5).values())
+  assert not motion_checks(samples, 4.0)["post_hold_requested_scale_observed"]
+  assert all(motion_checks(samples, 4.0, resume_scale=0.5).values())
   samples[2][-1]["applied_scale"] = 1.0
   samples[2][-1]["complete"] = 0.0
-  assert not _checks(samples, 4.0)["all_completed"]
+  assert not motion_checks(samples, 4.0)["all_completed"]
   samples[1][-1]["native_input_scale"] = 0.0
-  assert not _checks(samples, 4.0)["actual_native_delivery"]
+  assert not motion_checks(samples, 4.0)["actual_native_delivery"]
 
 
 def test_motion_observation_exposes_native_intent_and_execution(

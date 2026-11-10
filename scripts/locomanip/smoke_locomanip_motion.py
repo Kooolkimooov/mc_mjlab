@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import patch
 
+import _scripts_path  # noqa: F401
 import torch
 from evaluation.rollout import managed_env
 from mjlab.rl import RslRlVecEnvWrapper

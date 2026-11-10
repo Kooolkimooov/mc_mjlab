@@ -7,13 +7,14 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
+import _scripts_path  # noqa: F401
 import mjlab  # noqa: F401
+from evaluation.identity import file_identity, revision
 from evaluation.study_cohort import StudyCohort
 from evaluation.study_io import write_json
 from evaluation.study_rollout import run_study_conditions
 from evaluation.study_scenarios import scenarios
 from evaluation.study_statistics import summarize
-from freeze_locomanip_references import file_identity, revision
 
 from mc_mjlab.tasks.locomanip_study import CONTROL_TASK_ID
 
@@ -75,7 +76,7 @@ def main() -> None:
   manifest = {
     "cohort": asdict(cohort),
     "conditions": cohort.conditions(),
-    "source": revision(Path(__file__).resolve().parents[1]),
+    "source": revision(Path(__file__).resolve().parents[2]),
     "batch_size": args.batch_size,
     "max_retries": args.max_retries,
     "action_mode": "deterministic",

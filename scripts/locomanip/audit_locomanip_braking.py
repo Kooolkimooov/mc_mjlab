@@ -7,6 +7,7 @@ import json
 import math
 from pathlib import Path
 
+import _scripts_path  # noqa: F401
 from evaluation.motion_reward import score_braking
 
 

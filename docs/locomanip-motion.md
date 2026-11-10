@@ -95,7 +95,7 @@ are written before row resets. The probe extends its cap to accommodate the
 requested slowdown and hold beyond the registered training cap.
 
 ```sh
-uv run python scripts/probe_locomanip_motion.py --mass 10 \
+uv run python scripts/locomanip/probe_locomanip_motion.py --mass 10 \
   --registered-cap --output logs/locomanip/motion-check/mass-10
 ```
 
@@ -160,11 +160,11 @@ post-hold half-speed limit; the final conservative trial completed at 86.40 s.
 
 ## score_braking
 
-**Current:** `scripts/probe_locomanip_motion.py --reward-audit --registered-cap`
+**Current:** `scripts/locomanip/probe_locomanip_motion.py --reward-audit --registered-cap`
 adds a fourth arm that holds until timeout. Every trace includes the actual
 timestep reward, its already evaluated weighted reward rates, bilateral Hold,
 and termination/truncation flags before reset. No reward callable is evaluated
-twice. `scripts/audit_locomanip_braking.py` scores the counterfactual reward
+twice. `scripts/locomanip/audit_locomanip_braking.py` scores the counterfactual reward
 `reward - cost * (1 - applied_scale) * step_dt` during bilateral Hold. The
 controller's applied scale includes the half-speed limit after a hold even
 when the policy requests normal speed.
@@ -185,9 +185,9 @@ makes the maximum full-hold reward rate negative, but that bound alone does
 not establish that successful braking outscores a delayed fall.
 
 ```sh
-uv run python scripts/probe_locomanip_motion.py --mass 550 --registered-cap \
+uv run python scripts/locomanip/probe_locomanip_motion.py --mass 550 --registered-cap \
   --reward-audit --output logs/locomanip/braking-test/mass-550
-uv run python scripts/audit_locomanip_braking.py \
+uv run python scripts/locomanip/audit_locomanip_braking.py \
   logs/locomanip/braking-test/mass-550 \
   --output logs/locomanip/braking-test/audit.json
 ```
@@ -317,7 +317,7 @@ terminal report. The surviving rows retain their own observation histories
 when another row resets.
 
 ```sh
-uv run python scripts/probe_locomanip_policy_channels.py \
+uv run python scripts/locomanip/probe_locomanip_policy_channels.py \
   --checkpoint <model.pt> --masses 100 550 --output logs/locomanip/channels
 ```
 
@@ -733,7 +733,7 @@ Artifacts: `logs/locomanip/braking-only-model-500-quick-baseline-seed-43/`.
 Reproduce using the paired diagnostic's registered-task option:
 
 ```sh
-uv run python scripts/probe_locomanip_policy_channels.py \
+uv run python scripts/locomanip/probe_locomanip_policy_channels.py \
   --task Mc-Mjlab-Locomanip-Braking-Locomanipcontroller-Hrp5P --paired-only \
   --checkpoint <braking-only-model-500.pt> --masses 10 100 525 550 575 \
   --seed 43 --output logs/locomanip/braking-only-model-500-quick-baseline-seed-43
@@ -897,15 +897,15 @@ applying new costs. Unknown truncation bootstrap values are excluded.
 Reproduce the validation and preference report:
 
 ```sh
-uv run python scripts/probe_locomanip_motion_rewards.py \
+uv run python scripts/locomanip/probe_locomanip_motion_rewards.py \
   --masses 10 100 525 550 575 --seeds 43 44 \
   --output logs/locomanip/motion-weights-validation-2026-10-15
-uv run python scripts/check_locomanip_motion_rewards.py \
+uv run python scripts/locomanip/check_locomanip_motion_rewards.py \
   logs/locomanip/motion-weights-validation-2026-10-15/seed-*/ \
   --output logs/locomanip/motion-weights-validation-2026-10-15/preferences.json
 ```
 
-`scripts/audit_locomanip_braking.py --reward-weight NAME=WEIGHT` also rescales
+`scripts/locomanip/audit_locomanip_braking.py --reward-weight NAME=WEIGHT` also rescales
 individual captured terms. The selected runtime weights are read directly
 from the registered task by the preference checker. Calibration artifacts are
 in `logs/locomanip/uncapped-resume-2026-10-15/retuned-preferences.json`.

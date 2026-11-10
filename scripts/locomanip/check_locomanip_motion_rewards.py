@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
+import _scripts_path  # noqa: F401
 import mjlab  # noqa: F401
 from evaluation.motion_preferences import PROFILE_TERMS, check_motion_preferences
 from mjlab.tasks.registry import load_env_cfg

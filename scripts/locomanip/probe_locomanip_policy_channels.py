@@ -9,6 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+import _scripts_path  # noqa: F401
 import mjlab  # noqa: F401
 import torch
 from evaluation.locomanip_inputs import (
@@ -17,11 +18,12 @@ from evaluation.locomanip_inputs import (
   fixed_payloads,
   matched_encoder_bias,
 )
+from evaluation.motion_probe import capture_frames
+from evaluation.policy_channels import ARMS, select_channels, summarize
 from evaluation.rollout import managed_env, reset_done
 from mjlab.managers.event_manager import EventTermCfg
 from mjlab.rl import RslRlVecEnvWrapper
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg, load_runner_cls
-from probe_locomanip_motion import _frames
 
 from mc_mjlab.rl.controller_provenance import collect_controller_provenance
 from mc_mjlab.tasks.locomanip.cart import cart_nominal_mass_kg
@@ -31,23 +33,6 @@ from mc_mjlab.tasks.locomanip_motion.motion_action import LocomanipMotionAction
 
 if TYPE_CHECKING:
   from mc_mjlab.tasks.locomanip_motion.motion_action import LocomanipMotionActionCfg
-
-ARMS = ("baseline", "policy", "joints_only", "motion_only")
-
-
-def select_channels(
-  actions: torch.Tensor, arms: tuple[str, ...] = ARMS
-) -> torch.Tensor:
-  """Keep each cohort's baseline, full policy and optional channel ablations."""
-  selected = actions.clone()
-  for index, arm in enumerate(arms):
-    if arm == "baseline":
-      selected[index :: len(arms)] = 0.0
-    elif arm == "joints_only":
-      selected[index :: len(arms), -1] = 0.0
-    elif arm == "motion_only":
-      selected[index :: len(arms), :-1] = 0.0
-  return selected
 
 
 def main() -> None:
@@ -129,7 +114,7 @@ def main() -> None:
         requests = actions[:, -1].cpu().tolist()
         joint_norms = actions[:, :-1].norm(dim=1).cpu().tolist()
         _, _, terminated, truncated, _ = env.step(actions)
-        frames = _frames(env, term, (step + 1) * env.step_dt)
+        frames = capture_frames(env, term, (step + 1) * env.step_dt)
         done = (terminated | truncated).cpu().tolist()
         for index, frame in enumerate(frames):
           if results[index] is not None:
@@ -168,43 +153,6 @@ def main() -> None:
   }
   (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
   print(json.dumps(summaries, indent=2))
-
-
-def summarize(samples: list[dict], step_dt: float) -> dict:
-  """Measure route progress, explicit holds and repeated braking transitions."""
-  first, final = samples[0], samples[-1]
-  count = len(samples)
-  return {
-    "mass_kg": final["mass_kg"],
-    "arm": final["arm"],
-    "time_s": final["time_s"],
-    "complete": bool(final["complete"]),
-    "failed": any(
-      f[key]
-      for f in samples
-      for key in (*accessors.FALL_TERMINATIONS, "controller_failed")
-    ),
-    "worker_failed": any(f["worker_failed"] for f in samples),
-    "robot_displacement_m": final["robot_x"] - first["robot_x"],
-    "cart_displacement_m": final["cart_x"] - first["cart_x"],
-    "reference_displacement_m": final["reference_x"] - first["reference_x"],
-    "min_height_m": min(f["root_z"] for f in samples),
-    "max_tilt_rad": max(f["tilt_rad"] for f in samples),
-    "max_forward_lag_m": max(max(f["reference_x"] - f["cart_x"], 0.0) for f in samples),
-    "braking_seconds": sum(f["motion_state"] == 1 for f in samples) * step_dt,
-    "holding_seconds": sum(f["motion_state"] == 2 for f in samples) * step_dt,
-    "braking_starts": sum(
-      f["motion_state"] == 1 and before["motion_state"] != 1
-      for before, f in zip(samples[:-1], samples[1:], strict=True)
-    ),
-    "explicit_hold_requests": sum(f["motion_request"] >= 0.95 for f in samples),
-    "mean_motion_request": sum(f["motion_request"] for f in samples) / count,
-    "mean_applied_scale": sum(f["applied_scale"] for f in samples) / count,
-    "mean_joint_request_norm": sum(f["joint_request_norm"] for f in samples) / count,
-    "input_delivery_verified": all(
-      abs(f["native_input_scale"] - f["dispatched_scale"]) < 1e-6 for f in samples
-    ),
-  }
 
 
 if __name__ == "__main__":

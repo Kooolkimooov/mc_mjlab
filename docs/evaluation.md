@@ -1019,3 +1019,30 @@ changed, which is exactly what the strata exist to stop.
 
 **History:** added when the locomanip task needed completion rate stratified by
 payload, which the balance-shaped report had no way to express.
+
+## scripts/locomanip
+
+**Current:** the 23 locomanip-only scripts live in `scripts/locomanip/` under
+their original basenames: every `*locomanip*` script plus
+`compare_study_runs.py` and `probe_hand_wrench_adaptation.py`. Run them as
+`uv run python scripts/locomanip/<name>.py`. A command recorded before
+2026-11-10 as `scripts/<name>.py` -- every one in
+[locomanip-study-plan.md](locomanip-study-plan.md), which was left as written
+-- names the same file one directory up.
+
+Each begins with `import _scripts_path`, which puts `scripts/` on `sys.path`:
+run by path, Python would otherwise see only `scripts/locomanip/` and
+`evaluation.*` would not import. Scripts no longer import one another; what two
+of them shared moved into `scripts/evaluation/` (`identity`, `motion_probe`,
+`policy_channels`, and `select_candidate` in `locomanip_promotion`). pytest's
+`pythonpath` and ty's `extra-paths` list the directory because five test
+modules still import a script to test its internals.
+
+**Re-measure if:** a script is added that both locomanip and another task use;
+it belongs at the top level or in `scripts/evaluation/`, not here.
+
+**History:**
+- 2026-11-10 — regrouped from a flat `scripts/` of 46 files.
+  `diagnose_locomanip_native.py` was retired in the same pass: nothing
+  referenced it.
+

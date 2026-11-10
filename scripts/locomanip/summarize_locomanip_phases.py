@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
+import _scripts_path  # noqa: F401
 from evaluation.phase_summary import event_timing, outcome_matrix, zero_contrasts
 from evaluation.study_io import write_json
 

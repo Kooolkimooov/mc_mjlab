@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import torch
-from probe_locomanip_policy_channels import select_channels, summarize
+from evaluation.policy_channels import select_channels, summarize
 
 
 def test_select_channels_preserves_each_cohort_and_original_actions() -> None:

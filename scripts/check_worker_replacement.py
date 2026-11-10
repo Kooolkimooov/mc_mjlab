@@ -27,7 +27,7 @@ def main() -> None:
 
   command = [
     sys.executable,
-    "scripts/evaluate_locomanip_study.py",
+    "scripts/locomanip/evaluate_locomanip_study.py",
     "--cohort",
     str(args.cohort),
     "--batch-size",

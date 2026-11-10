@@ -23,7 +23,7 @@ the removed snapshot, so it does not validate the current selector.
 **Re-measure if:** the controller, robot assets, native workspace files,
 user mc_rtc configuration, sensors or simulator changes.
 
-**History:** `scripts/tune_locomanip_safety.py` measured zero-action first
+**History:** `scripts/locomanip/tune_locomanip_safety.py` measured zero-action first
 episodes at seed 42 with encoder bias off, three repetitions per mass and
 51.66 s episodes. The raw policy-step traces and results are under
 `logs/locomanip/safety-2026-10-13/tuning/`. Each cell below is safe
@@ -127,7 +127,7 @@ pose is available to the probe, not to the current actor.
 
 ## measure_responses
 
-**Current:** `scripts/probe_locomanip_reactive.py` ran three repetitions of
+**Current:** `scripts/locomanip/probe_locomanip_reactive.py` ran three repetitions of
 all six hand-force channels, both signs and 5/25/50 N, under each schedule
 at 525 and 550 kg. Each schedule also ran nine repeated-zero controls.
 The frozen profile hash is
@@ -164,14 +164,14 @@ failure threshold changes.
 ## LocomanipSafetyRunner
 
 **Current:** Training requires an `authority_gate.json` from
-`scripts/probe_locomanip_reactive.py` via
+`scripts/locomanip/probe_locomanip_reactive.py` via
 `MC_MJLAB_SAFETY_AUTHORITY_REPORT`. The gate binds its SHA-256 digest to
 the frozen controller profile and requires all six channels in both
 directions to reach the controller plus a measurable controller-target and
 physical response near the first failing mass. Constant rescue is not
 required. The report must state the 525/550 kg transition and explicitly
 declare whether encoder bias was used; both settings are accepted. Use
-`scripts/train_locomanip_safety.py` to check the report before building
+`scripts/locomanip/train_locomanip_safety.py` to check the report before building
 256 controllers. The runner checks it again, copies its exact bytes into
 the run directory and embeds its contents and SHA-256 in every checkpoint.
 If the force channels do not meet this gate, inspect routing,
@@ -183,7 +183,7 @@ minibatches, two epochs, 1000 iterations, and saves every 20 iterations.
 The registered full task ID is its experiment name. Screen iterations
 200, 400, 600, 800 and final with eight pairs per mass at seed 42;
 validate the selected checkpoint with 32 pairs per mass at seeds 43 and 44.
-`scripts/screen_locomanip_safety.py` discovers the final checkpoint from
+`scripts/locomanip/screen_locomanip_safety.py` discovers the final checkpoint from
 the run and checks it before the first screen. It selects only a positive
 pooled reduction with complete pairs and no per-mass regression before
 starting separate validation.
@@ -198,7 +198,7 @@ an incomplete or infrastructure-affected pair twice with the same input
 draws. Persistent missing data remain explicit unresolved conditions and
 cannot become successes. Zero
 observed failures has finite-sample uncertainty; each mass reports its
-Wilson interval. `scripts/evaluate_locomanip_safety.py` writes every
+Wilson interval. `scripts/locomanip/evaluate_locomanip_safety.py` writes every
 condition and its locked grid before stepping.
 
 **Re-measure if:** the threshold, profile or observation/action interface

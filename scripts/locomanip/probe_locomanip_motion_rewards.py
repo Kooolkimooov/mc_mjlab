@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+import _scripts_path  # noqa: F401
 import mjlab  # noqa: F401
 import torch
 from evaluation.locomanip_inputs import (
@@ -16,11 +17,11 @@ from evaluation.locomanip_inputs import (
   fixed_payloads,
   matched_encoder_bias,
 )
+from evaluation.motion_probe import capture_frames
 from evaluation.rollout import managed_env, reset_done
 from mjlab.managers.event_manager import EventTermCfg
 from mjlab.rl import RslRlVecEnvWrapper
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg
-from probe_locomanip_motion import _frames
 
 from mc_mjlab.rl.controller_provenance import collect_controller_provenance
 from mc_mjlab.tasks.locomanip.cart import cart_nominal_mass_kg
@@ -152,7 +153,7 @@ def main() -> None:
             else 1.0
           )
         _, rewards, terminated, truncated, _ = env.step(actions)
-        frames = _frames(env, term, time + env.step_dt)
+        frames = capture_frames(env, term, time + env.step_dt)
         rates = env.reward_manager._step_reward.cpu().tolist()
         reward_values = rewards.cpu().tolist()
         ends = terminated.cpu().tolist()

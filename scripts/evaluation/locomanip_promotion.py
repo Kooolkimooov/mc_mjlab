@@ -107,6 +107,21 @@ def summarize_safety(
   }
 
 
+def select_candidate(reports: dict[int, dict]) -> int | None:
+  """Choose the strongest improving screen with no per-mass regression."""
+  eligible = [
+    (step, report["pooled"]["relative_reduction"])
+    for step, report in reports.items()
+    if report["complete_matched_data"]
+    and report["per_mass_protection"]
+    and report["no_mass_regression"]
+    and report["pooled"] is not None
+    and report["pooled"]["relative_reduction"] is not None
+    and report["pooled"]["relative_reduction"] > 0
+  ]
+  return max(eligible, key=lambda item: item[1])[0] if eligible else None
+
+
 def usable_outcome(row: dict[str, Any] | None) -> TypeGuard[dict[str, Any]]:
   return (
     row is not None

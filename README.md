@@ -307,7 +307,7 @@ coordinates cart braking with completion of the active footstep. Use
 controller callback before training:
 
 ```sh
-uv run python scripts/probe_locomanip_motion.py --mass 10 \
+uv run python scripts/locomanip/probe_locomanip_motion.py --mass 10 \
   --registered-cap --output logs/locomanip/motion-check/mass-10
 ```
 
@@ -322,7 +322,7 @@ motion variants select braking every two seconds while both hands hold the cart.
 Use `uv run list-envs` to select the robot, and check the braking-only task with:
 
 ```sh
-uv run python scripts/smoke_locomanip_motion.py \
+uv run python scripts/locomanip/smoke_locomanip_motion.py \
   --task Mc-Mjlab-Locomanip-Braking-Locomanipcontroller-Hrp5P \
   --output logs/locomanip/braking-smoke
 ```
@@ -339,9 +339,9 @@ by `uv run list-envs` for the chosen robot:
 uv run train Mc-Mjlab-Locomanip-Locomanipcontroller-Hrp5P-Position-Feedback
 uv run play Mc-Mjlab-Locomanip-Locomanipcontroller-Hrp5P-Position-Feedback \
   --checkpoint-file <path/to/model_*.pt>
-uv run python scripts/probe_locomanip_authority.py --task feedback --robot HRP5P --mass 10
-uv run python scripts/verify_locomanip.py --task feedback --robot JVRC1 --cycles 1
-uv run python scripts/smoke_locomanip_feedback.py --robot HRP5P
+uv run python scripts/locomanip/probe_locomanip_authority.py --task feedback --robot HRP5P --mass 10
+uv run python scripts/locomanip/verify_locomanip.py --task feedback --robot JVRC1 --cycles 1
+uv run python scripts/locomanip/smoke_locomanip_feedback.py --robot HRP5P
 ```
 
 Run training in tmux. The smoke check performs two PPO updates after reaching
@@ -360,9 +360,9 @@ scheduled checkpoints:
 
 ```sh
 MC_MJLAB_SAFETY_AUTHORITY_REPORT=path/to/fresh-authority-gate.json \
-  uv run python scripts/train_locomanip_safety.py \
+  uv run python scripts/locomanip/train_locomanip_safety.py \
   Mc-Mjlab-Locomanip-Safety-Locomanipcontroller-Hrp5P-Position-Feedback --agent.seed 42
-uv run python scripts/screen_locomanip_safety.py --run-dir <logs/rsl_rl/.../run> \
+uv run python scripts/locomanip/screen_locomanip_safety.py --run-dir <logs/rsl_rl/.../run> \
   --output <logs/locomanip/safety-screen>
 ```
 
@@ -402,9 +402,9 @@ uv run python scripts/audit_rewards.py --checkpoint <path/to/model_*.pt>
 # Can a constant residual move the centre of pressure at all?
 uv run python scripts/probe_residual_authority.py --level 1.0
 # Can the calibrated residual move the cart? (no checkpoint needed)
-uv run python scripts/probe_locomanip_authority.py --mass 300
-uv run python scripts/verify_locomanip.py            # five reset cycles
-uv run python scripts/verify_locomanip.py --cycles 1 --isolation
+uv run python scripts/locomanip/probe_locomanip_authority.py --mass 300
+uv run python scripts/locomanip/verify_locomanip.py            # five reset cycles
+uv run python scripts/locomanip/verify_locomanip.py --cycles 1 --isolation
 uv run python scripts/inspect_controller_datastore.py
 # Does the DCM objective still prefer standing to walking? (no checkpoint needed)
 uv run python scripts/validate_dcm_objective.py

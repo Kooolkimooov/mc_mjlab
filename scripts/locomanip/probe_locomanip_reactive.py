@@ -7,6 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 
+import _scripts_path  # noqa: F401
 import mjlab  # noqa: F401
 from evaluation.locomanip_inputs import condition_id
 from evaluation.locomanip_response import measure_responses

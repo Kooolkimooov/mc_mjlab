@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+import _scripts_path  # noqa: F401
 from evaluation.locomanip_authority import (
   CHANNELS,
   JOINT_GROUPS,

@@ -7,7 +7,9 @@ import json
 from pathlib import Path
 from typing import cast
 
+import _scripts_path  # noqa: F401
 import mjlab  # noqa: F401
+from evaluation.identity import file_identity, revision
 from evaluation.objective_audit import (
   category,
   episode_returns,
@@ -17,7 +19,6 @@ from evaluation.objective_audit import (
 from evaluation.phase_summary import event_timing, outcome_matrix, zero_contrasts
 from evaluation.phase_windows import analyze_episode, find_events, load_traces
 from evaluation.study_io import write_json
-from freeze_locomanip_references import file_identity, revision
 from mjlab.tasks.registry import load_env_cfg
 from mjlab.utils.lab_api.string import resolve_matching_names
 

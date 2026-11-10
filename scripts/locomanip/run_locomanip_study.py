@@ -10,9 +10,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import _scripts_path  # noqa: F401
 import mjlab  # noqa: F401
+from evaluation.identity import file_identity, revision
 from evaluation.study_io import write_json
-from freeze_locomanip_references import file_identity, revision
 
 from mc_mjlab.tasks.locomanip_study import CONTROL_TASK_ID, TASK_IDS
 
@@ -141,7 +142,7 @@ def evaluate(
     "run",
     "--no-sync",
     "python",
-    "scripts/evaluate_locomanip_study.py",
+    "scripts/locomanip/evaluate_locomanip_study.py",
     "--candidate-task",
     state["task"],
     "--candidate-checkpoint",

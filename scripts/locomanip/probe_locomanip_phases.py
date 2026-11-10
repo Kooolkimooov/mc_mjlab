@@ -7,13 +7,14 @@ import json
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
+import _scripts_path  # noqa: F401
 import mjlab  # noqa: F401
+from evaluation.identity import file_identity, revision
 from evaluation.phase_windows import analyze_episode, load_traces
 from evaluation.study_cohort import StudyCohort
 from evaluation.study_io import write_json
 from evaluation.study_rollout import ReferenceUnavailable, run_study_conditions
 from evaluation.study_scenarios import scenarios
-from freeze_locomanip_references import file_identity, revision
 
 from mc_mjlab.tasks.locomanip import RESIDUAL_TASK_IDS
 from mc_mjlab.tasks.locomanip_study import CONTROL_TASK_ID, TASK_IDS
@@ -87,7 +88,7 @@ def main() -> None:
     args.output / "probe.json",
     {
       "cohort": asdict(cohort),
-      "source": revision(Path(__file__).resolve().parents[1]),
+      "source": revision(Path(__file__).resolve().parents[2]),
       "scenario": asdict(args.scenario) if args.scenario else None,
       "arms": [
         asdict(arm)

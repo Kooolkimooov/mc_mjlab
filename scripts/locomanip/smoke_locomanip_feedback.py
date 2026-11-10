@@ -10,6 +10,7 @@ from dataclasses import asdict
 from pathlib import Path
 from unittest.mock import patch
 
+import _scripts_path  # noqa: F401
 import torch
 from evaluation.rollout import managed_env
 from mjlab.rl import RslRlVecEnvWrapper

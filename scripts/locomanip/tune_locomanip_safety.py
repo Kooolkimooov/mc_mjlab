@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
+import _scripts_path  # noqa: F401
 import mjlab  # noqa: F401
 import yaml
 from evaluation.locomanip_inputs import condition_id
