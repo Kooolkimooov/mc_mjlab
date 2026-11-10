@@ -34,11 +34,14 @@ MC_RTC_YAML = MC_RTC_CONFIG_PATH / "mc_rtc.yaml"
 PLAY_NUM_ENVS = 1
 NUM_ENVS = 420
 
+#: The one action term, which a task building on this cfg reconfigures.
+ACTION_NAME = "robot_joints"
+
 # An hour of sim time: effectively unbounded for a demo.
 EPISODE_LENGTH_S = 3600.0
 
 
-def _make_env_cfg(
+def make_zero_residual_env_cfg(
   control: str,
   num_envs: int = NUM_ENVS,
   num_workers: int | None = None,
@@ -57,7 +60,7 @@ def _make_env_cfg(
     else McRtcResidualJointTorqueActionCfg
   )
   actions: dict[str, ActionTermCfg] = {
-    "robot_joints": action_cls(
+    ACTION_NAME: action_cls(
       entity_name="robot",
       actuator_names=(".*",),
       residual_actuator_names=robot.get_residual_joints(),
@@ -126,7 +129,7 @@ PLAY_CONSOLE_OUTPUT = "single"
 
 def zero_residual_position_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   """mc_rtc's joint *position* targets, with no residual on top."""
-  cfg = _make_env_cfg(
+  cfg = make_zero_residual_env_cfg(
     control="position", console_output=PLAY_CONSOLE_OUTPUT if play else "none"
   )
   if play:
@@ -136,7 +139,7 @@ def zero_residual_position_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
 
 def zero_residual_torque_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   """mc_rtc's joint *torques*, with no residual on top."""
-  cfg = _make_env_cfg(
+  cfg = make_zero_residual_env_cfg(
     control="torque", console_output=PLAY_CONSOLE_OUTPUT if play else "none"
   )
   if play:

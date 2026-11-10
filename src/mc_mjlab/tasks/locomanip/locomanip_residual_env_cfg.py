@@ -396,7 +396,7 @@ def _observations() -> dict[str, ObservationGroupCfg]:
 
 def _rewards(robot_name: str, request_weight: float) -> dict[str, RewardTermCfg]:
   """Reward dynamic balance and charge near falls and unsafe contact."""
-  minimum_height = _minimum_height(robot_name)
+  minimum_height = minimum_root_height(robot_name)
   return {
     "contact_dcm_stability": RewardTermCfg(
       func=locomanip_mdp.rewards.contact_dcm_stability,
@@ -433,7 +433,7 @@ def _rewards(robot_name: str, request_weight: float) -> dict[str, RewardTermCfg]
   }
 
 
-def _minimum_height(robot_name: str) -> float:
+def minimum_root_height(robot_name: str) -> float:
   """Root height, in metres, below which this robot has collapsed."""
   return MINIMUM_HEIGHT_FRACTION * mc_rtc.get_default_root_position(robot_name)[2]
 
@@ -448,7 +448,7 @@ def _terminations(robot_name: str) -> dict[str, TerminationTermCfg]:
     "collapsed": TerminationTermCfg(
       func=mdp.terminations.collapsed,
       params={
-        "minimum_height": _minimum_height(robot_name),
+        "minimum_height": minimum_root_height(robot_name),
         "limit_angle": FALL_LIMIT_ANGLE,
       },
     ),

@@ -1439,6 +1439,9 @@ trajectory tracking no longer enter the actor or reward.
 Both trainable tasks and the play-only demo classify a low tilted robot as
 `fell_over`; `collapsed` requires low height *and* orientation within the tilt
 limit. The two labels cannot coincide.
+Since 2026-11-10 the demo takes both thresholds from the trainable task
+(`FALL_LIMIT_ANGLE` 45 degrees and `MINIMUM_HEIGHT_FRACTION` 0.7 of nominal
+height); it had hard-coded 60 degrees and 0.55 m for both robots.
 
 `safe_completion` is the comparison's primary success metric: the controller
 must complete its cycle without a fall or controller/worker fault on that step.
