@@ -7,12 +7,12 @@ from typing import cast
 
 from mjlab.envs import ManagerBasedRlEnvCfg
 
-from mc_mjlab.actions.locomanip_motion_action import LocomanipMotionActionCfg
 from mc_mjlab.tasks.locomanip.mdp import accessors
 from mc_mjlab.tasks.locomanip.profiles import HRP5P, LocomanipProfile
 from mc_mjlab.tasks.locomanip_motion.locomanip_motion_env_cfg import (
   locomanip_motion_env_cfg,
 )
+from mc_mjlab.tasks.locomanip_motion.motion_action import LocomanipMotionActionCfg
 
 
 def locomanip_braking_env_cfg(

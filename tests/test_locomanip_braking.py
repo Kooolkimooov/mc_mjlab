@@ -8,15 +8,15 @@ import pytest
 from conftest import requires_controller
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg
 
-from mc_mjlab.actions.locomanip_motion_action import (
-  MOTION_SCALE_SETTER,
-  LocomanipMotionActionCfg,
-)
 from mc_mjlab.tasks.evaluation import evaluation_for
 from mc_mjlab.tasks.locomanip.mdp import accessors
 from mc_mjlab.tasks.locomanip.profiles import HRP5P
 from mc_mjlab.tasks.locomanip_braking import TASK_IDS
 from mc_mjlab.tasks.locomanip_motion import TASK_IDS as JOINT_TASK_IDS
+from mc_mjlab.tasks.locomanip_motion.motion_action import (
+  MOTION_SCALE_SETTER,
+  LocomanipMotionActionCfg,
+)
 
 if TYPE_CHECKING:
   from mjlab.rl import RslRlOnPolicyRunnerCfg
@@ -52,6 +52,8 @@ def test_only_braking_authority_with_no_placement_reward(
   assert "object_position_error" in declaration.metrics
   agent = cast("RslRlOnPolicyRunnerCfg", load_rl_cfg(TASK_IDS[robot]))
   assert agent.experiment_name == TASK_IDS[robot]
-  assert agent.actor.class_name == "mc_mjlab.rl.motion_actor:MotionActor"
+  assert (
+    agent.actor.class_name == "mc_mjlab.tasks.locomanip_motion.motion_actor:MotionActor"
+  )
   assert original_action.residual_actuator_names
   assert "residual_magnitude" in original.rewards

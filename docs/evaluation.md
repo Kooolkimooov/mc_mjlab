@@ -507,6 +507,10 @@ rule -- or `mc_mjlab.mdp` stops binding its seven submodules, which is what the
 lookup walks.
 
 **History:**
+- 2026-11-10 — three pairs added: `actions/locomanip_motion_action`,
+  `rl/motion_actor` and `rl/motion_distribution` moved under
+  `tasks/locomanip_motion/` as `motion_action`, `motion_actor` and
+  `motion_distribution`. Path-only; a regression test replays the old spellings.
 - 2026-09-15 — added with the source-layout refactor
   (`docs/target-source-tree.md`), which moved 20 modules and split the MDP terms
   into seven. Verified path-only: the moved files' contents are unchanged in the

@@ -22,19 +22,19 @@ from mjlab.rl import RslRlVecEnvWrapper
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg
 from probe_locomanip_motion import _frames
 
-from mc_mjlab.actions.locomanip_motion_action import (
-  MOTION_STATE_GETTER,
-  LocomanipMotionAction,
-)
 from mc_mjlab.rl.controller_provenance import collect_controller_provenance
 from mc_mjlab.tasks.locomanip.cart import cart_nominal_mass_kg
 from mc_mjlab.tasks.locomanip.mdp import accessors
 from mc_mjlab.tasks.locomanip_motion import TASK_IDS
+from mc_mjlab.tasks.locomanip_motion.motion_action import (
+  MOTION_STATE_GETTER,
+  LocomanipMotionAction,
+)
 
 if TYPE_CHECKING:
   from mjlab.rl import RslRlOnPolicyRunnerCfg
 
-  from mc_mjlab.actions.locomanip_motion_action import LocomanipMotionActionCfg
+  from mc_mjlab.tasks.locomanip_motion.motion_action import LocomanipMotionActionCfg
 
 ARMS = ("baseline", "slow", "hold_full", "hold_half", "hold_forever")
 

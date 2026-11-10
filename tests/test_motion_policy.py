@@ -12,9 +12,11 @@ from rsl_rl.models.mlp_model import MLPModel
 from rsl_rl.storage import RolloutStorage
 from tensordict import TensorDict
 
-from mc_mjlab.rl.motion_actor import MotionActor
-from mc_mjlab.rl.motion_distribution import MotionGaussianDistribution
 from mc_mjlab.rl.rollout_adaptive_ppo import RolloutAdaptivePPO
+from mc_mjlab.tasks.locomanip_motion.motion_actor import MotionActor
+from mc_mjlab.tasks.locomanip_motion.motion_distribution import (
+  MotionGaussianDistribution,
+)
 
 
 def test_inactive_motion_has_no_density_entropy_kl_or_gradient() -> None:
@@ -107,7 +109,7 @@ def test_real_ppo_replays_decision_masks_in_shuffled_batches_and_across_rollouts
     hidden_dims=(8,),
     obs_normalization=True,
     distribution_cfg={
-      "class_name": "mc_mjlab.rl.motion_distribution:MotionGaussianDistribution"
+      "class_name": "mc_mjlab.tasks.locomanip_motion.motion_distribution:MotionGaussianDistribution"
     },
   )
   critic = MLPModel(obs, groups, "critic", 1, hidden_dims=(8,))

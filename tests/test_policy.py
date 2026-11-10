@@ -18,7 +18,6 @@ from mc_mjlab.mdp.rewards import (
   requested_action_rate_l2,
 )
 from mc_mjlab.rl import runner as runner_module
-from mc_mjlab.rl.motion_distribution import MotionGaussianDistribution
 from mc_mjlab.rl.rollout_adaptive_ppo import (
   RolloutAdaptivePPO,
   normalize_masked_advantages,
@@ -28,6 +27,9 @@ from mc_mjlab.rl.squashed_gaussian import SquashedGaussianDistribution
 from mc_mjlab.rl.zero_init_actor import (
   ZeroInitMLPModel,
   mean_head_magnitude,
+)
+from mc_mjlab.tasks.locomanip_motion.motion_distribution import (
+  MotionGaussianDistribution,
 )
 from mc_mjlab.tasks.residual_balance.residual_balance_env_cfg import (
   MC_RTC_YAML,

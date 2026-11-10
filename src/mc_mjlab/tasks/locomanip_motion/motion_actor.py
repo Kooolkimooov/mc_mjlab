@@ -6,8 +6,10 @@ from typing import Any, cast
 
 import torch
 
-from mc_mjlab.rl.motion_distribution import MotionGaussianDistribution
 from mc_mjlab.rl.zero_init_actor import ZeroInitMLPModel
+from mc_mjlab.tasks.locomanip_motion.motion_distribution import (
+  MotionGaussianDistribution,
+)
 
 MOTION_DECISION_GROUP = "motion_decision"
 

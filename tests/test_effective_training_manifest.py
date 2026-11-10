@@ -245,6 +245,33 @@ def test_renamed_modules_do_not_strand_checkpoints() -> None:
     raise AssertionError("a term missing from the split mdp package was accepted")
 
 
+def test_motion_modules_moved_under_their_task_keep_checkpoints() -> None:
+  """Check motion and braking checkpoints written before the move still validate."""
+  motion = "mc_mjlab.tasks.locomanip_motion"
+  contract = {
+    "action": {"__type__": f"{motion}.motion_action:LocomanipMotionActionCfg"},
+    "actor": {"class_name": f"{motion}.motion_actor:MotionActor"},
+    "distribution": {
+      "class_name": f"{motion}.motion_distribution:MotionGaussianDistribution"
+    },
+  }
+  active = {
+    "schema_version": 1,
+    "record": {},
+    "training_contract": contract,
+    "policy_interface": contract,
+  }
+  saved = json.loads(
+    json.dumps(active)
+    .replace(f"{motion}.motion_action", "mc_mjlab.actions.locomanip_motion_action")
+    .replace(f"{motion}.motion_actor", "mc_mjlab.rl.motion_actor")
+    .replace(f"{motion}.motion_distribution", "mc_mjlab.rl.motion_distribution")
+  )
+  assert saved != active
+  for full in (True, False):
+    validate_effective_training_manifest(saved, active, full_resume=full)
+
+
 def test_effective_training_manifest() -> None:
   """Check default capture, deterministic hashes, and evaluation compatibility."""
   env = _ManifestEnv()

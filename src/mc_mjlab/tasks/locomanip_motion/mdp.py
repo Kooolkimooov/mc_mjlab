@@ -6,7 +6,8 @@ from typing import TYPE_CHECKING, cast
 
 import torch
 
-from mc_mjlab.actions.locomanip_motion_action import (
+from mc_mjlab.tasks.locomanip.mdp import accessors
+from mc_mjlab.tasks.locomanip_motion.motion_action import (
   MOTION_COUNT_GETTER,
   MOTION_DELAY_GETTER,
   MOTION_FILTER_GETTER,
@@ -14,12 +15,11 @@ from mc_mjlab.actions.locomanip_motion_action import (
   MOTION_STATE_GETTER,
   MOTION_TARGET_GETTER,
 )
-from mc_mjlab.tasks.locomanip.mdp import accessors
 
 if TYPE_CHECKING:
   from mjlab.envs import ManagerBasedRlEnv
 
-  from mc_mjlab.actions.locomanip_motion_action import LocomanipMotionAction
+  from mc_mjlab.tasks.locomanip_motion.motion_action import LocomanipMotionAction
 
 
 def motion_observation(env: ManagerBasedRlEnv) -> torch.Tensor:

@@ -62,11 +62,18 @@ _RUNTIME_PACKAGES = ("mc-mjlab", "mjlab", "mujoco", "rsl-rl-lib", "torch")
 # would have stranded every checkpoint written before it. Verified path-only:
 # the moved modules were not edited. docs/evaluation.md#_RENAMED_MODULES
 _RENAMED_MODULES = {
+  "mc_mjlab.actions.locomanip_motion_action": (
+    "mc_mjlab.tasks.locomanip_motion.motion_action"
+  ),
   "mc_mjlab.controller_datastore": "mc_mjlab.bridge.controller_datastore",
   "mc_mjlab.recovery_authority": "mc_mjlab.residuals.recovery_authority",
   "mc_mjlab.residual_mpc": "mc_mjlab.residuals.mpc_math",
   "mc_mjlab.residual_printer": "mc_mjlab.residuals.printer",
   "mc_mjlab.residual_safety": "mc_mjlab.residuals.safety",
+  "mc_mjlab.rl.motion_actor": "mc_mjlab.tasks.locomanip_motion.motion_actor",
+  "mc_mjlab.rl.motion_distribution": (
+    "mc_mjlab.tasks.locomanip_motion.motion_distribution"
+  ),
   "mc_mjlab.robots.additional_sensors_configuration": "mc_mjlab.robots.sensors",
   "mc_mjlab.robots.collision_configuration": "mc_mjlab.robots.collisions",
   "mc_mjlab.robots.mc_rtc_robot_configuration": "mc_mjlab.robots.robot_module",

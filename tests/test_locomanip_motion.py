@@ -13,17 +13,6 @@ from mjlab.managers.reward_manager import RewardManager, RewardTermCfg
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg
 from probe_locomanip_motion import _checks
 
-from mc_mjlab.actions.locomanip_motion_action import (
-  MOTION_COUNT_GETTER,
-  MOTION_DELAY_GETTER,
-  MOTION_FILTER_GETTER,
-  MOTION_SCALE_GETTER,
-  MOTION_SCALE_SETTER,
-  MOTION_STATE_GETTER,
-  MOTION_TARGET_GETTER,
-  LocomanipMotionAction,
-  LocomanipMotionActionCfg,
-)
 from mc_mjlab.actions.mc_rtc_residual_joint_position_actions import (
   McRtcResidualJointPositionAction,
 )
@@ -43,6 +32,17 @@ from mc_mjlab.tasks.locomanip_motion.locomanip_motion_env_cfg import (
   FAILURE_COST,
   HOLDING_COST,
   MOTION_EPISODE_SCALE,
+)
+from mc_mjlab.tasks.locomanip_motion.motion_action import (
+  MOTION_COUNT_GETTER,
+  MOTION_DELAY_GETTER,
+  MOTION_FILTER_GETTER,
+  MOTION_SCALE_GETTER,
+  MOTION_SCALE_SETTER,
+  MOTION_STATE_GETTER,
+  MOTION_TARGET_GETTER,
+  LocomanipMotionAction,
+  LocomanipMotionActionCfg,
 )
 
 if TYPE_CHECKING:

@@ -16,18 +16,18 @@ from evaluation.rollout import managed_env
 from mjlab.rl import RslRlVecEnvWrapper
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg
 
-from mc_mjlab.actions.locomanip_motion_action import (
-  MOTION_COUNT_GETTER,
-  LocomanipMotionAction,
-)
 from mc_mjlab.rl.runner import McRtcResidualOnPolicyRunner
 from mc_mjlab.tasks.locomanip.cart import cart_nominal_mass_kg
 from mc_mjlab.tasks.locomanip.mdp import accessors
 from mc_mjlab.tasks.locomanip.mdp.events import mass_alpha_range
 from mc_mjlab.tasks.locomanip_motion import TASK_IDS
+from mc_mjlab.tasks.locomanip_motion.motion_action import (
+  MOTION_COUNT_GETTER,
+  LocomanipMotionAction,
+)
 
 if TYPE_CHECKING:
-  from mc_mjlab.actions.locomanip_motion_action import LocomanipMotionActionCfg
+  from mc_mjlab.tasks.locomanip_motion.motion_action import LocomanipMotionActionCfg
 
 
 def finite_gradient(gradient: torch.Tensor) -> torch.Tensor:

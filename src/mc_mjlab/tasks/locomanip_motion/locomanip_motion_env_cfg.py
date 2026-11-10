@@ -8,8 +8,6 @@ from mjlab.managers.observation_manager import ObservationGroupCfg, ObservationT
 from mjlab.managers.reward_manager import RewardTermCfg
 
 from mc_mjlab.actions.cfg_conversion import convert_action_cfg
-from mc_mjlab.actions.locomanip_motion_action import LocomanipMotionActionCfg
-from mc_mjlab.rl.motion_actor import MOTION_DECISION_GROUP
 from mc_mjlab.tasks.locomanip.locomanip_residual_env_cfg import (
   REQUEST_WEIGHT,
   locomanip_residual_env_cfg,
@@ -17,6 +15,8 @@ from mc_mjlab.tasks.locomanip.locomanip_residual_env_cfg import (
 from mc_mjlab.tasks.locomanip.mdp import accessors
 from mc_mjlab.tasks.locomanip.profiles import HRP5P, LocomanipProfile
 from mc_mjlab.tasks.locomanip_motion import mdp
+from mc_mjlab.tasks.locomanip_motion.motion_action import LocomanipMotionActionCfg
+from mc_mjlab.tasks.locomanip_motion.motion_actor import MOTION_DECISION_GROUP
 
 MOTION_EPISODE_SCALE = 2.0
 BRAKING_COST = 0.03
