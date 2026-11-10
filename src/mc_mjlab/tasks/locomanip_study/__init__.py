@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from mjlab.tasks.registry import register_mjlab_task
 
 from mc_mjlab.rl.runner import McRtcResidualOnPolicyRunner
@@ -11,16 +13,17 @@ from mc_mjlab.tasks.locomanip.locomanip_ppo_cfg import locomanip_ppo_cfg
 from mc_mjlab.tasks.locomanip.profiles import HRP5P
 from mc_mjlab.tasks.locomanip_study.config import CONTROL, SPECS, study_cfg
 from mc_mjlab.tasks.naming import get_task_name
-from mc_mjlab.utils.controller_install import controller_is_installed
+from mc_mjlab.tasks.registration import controller_ships_tasks
+
+TASK_DIR = Path(__file__).resolve().parent.name
 
 MC_RTC_YAML = HRP5P.mc_rtc_yaml
 TASK_IDS = {
-  spec.suffix: get_task_name("locomanip_study", MC_RTC_YAML, spec.suffix)
-  for spec in SPECS
+  spec.suffix: get_task_name(TASK_DIR, MC_RTC_YAML, spec.suffix) for spec in SPECS
 }
 CONTROL_TASK_ID = TASK_IDS[CONTROL.suffix]
 
-if controller_is_installed("LocomanipController"):
+if controller_ships_tasks(MC_RTC_YAML, TASK_DIR):
   for spec in SPECS:
     task_id = TASK_IDS[spec.suffix]
     register_mjlab_task(

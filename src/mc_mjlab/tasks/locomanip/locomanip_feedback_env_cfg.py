@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import fields
-from typing import Literal, cast
+from typing import Literal
 
 from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.managers.metrics_manager import MetricsTermCfg
 from mjlab.managers.observation_manager import ObservationTermCfg
 
+from mc_mjlab.actions.cfg_conversion import convert_action_cfg
 from mc_mjlab.actions.residual_feedback_action import (
   ResidualFeedbackJointPositionActionCfg,
 )
@@ -20,7 +20,7 @@ from mc_mjlab.tasks.locomanip.locomanip_residual_env_cfg import (
   NUM_ENVS,
   NUM_WORKERS,
   PLAY_PRINT_RESIDUAL_EVERY,
-  add_cart_mass_printout,
+  apply_play_overrides,
   make_locomanip_residual_env_cfg,
 )
 from mc_mjlab.tasks.locomanip.profiles import HRP5P, LocomanipProfile
@@ -36,13 +36,7 @@ def locomanip_feedback_env_cfg(
     print_residual_every=PLAY_PRINT_RESIDUAL_EVERY if play else 0,
   )
   if play:
-    cfg.scene.num_envs = 1
-    action = cast(
-      ResidualFeedbackJointPositionActionCfg, cfg.actions[mdp.accessors.ACTION_NAME]
-    )
-    action.num_workers = None
-    cfg.observations["actor"].enable_corruption = False
-    add_cart_mass_printout(cfg)
+    apply_play_overrides(cfg)
   return cfg
 
 
@@ -69,17 +63,14 @@ def make_locomanip_feedback_env_cfg(
     console_output=console_output,
     print_residual_every=print_residual_every,
   )
-  base = cfg.actions[mdp.accessors.ACTION_NAME]
-  carried = {f.name: getattr(base, f.name) for f in fields(base)}
-  carried.update(
+  cfg.actions[mdp.accessors.ACTION_NAME] = convert_action_cfg(
+    cfg.actions[mdp.accessors.ACTION_NAME],
+    ResidualFeedbackJointPositionActionCfg,
     residual_actuator_names=(),
     scale=1.0,
     offset=0.0,
     clip=None,
     controller_force_feedback=True,
-  )
-  cfg.actions[mdp.accessors.ACTION_NAME] = ResidualFeedbackJointPositionActionCfg(
-    **carried,
     feedback_modalities=("wrench",),
     wrench_sensor_names=HAND_FORCE_SENSORS,
     wrench_force_only=True,

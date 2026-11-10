@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sys
-import warnings
 from pathlib import Path
 
 from mjlab.tasks.registry import register_mjlab_task
@@ -20,10 +19,10 @@ from mc_mjlab.tasks.locomanip.locomanip_ppo_cfg import locomanip_ppo_cfg
 from mc_mjlab.tasks.locomanip.locomanip_residual_env_cfg import (
   locomanip_residual_env_cfg,
 )
-from mc_mjlab.tasks.locomanip.profiles import PROFILES, LocomanipProfile
+from mc_mjlab.tasks.locomanip.profiles import PROFILES
 from mc_mjlab.tasks.naming import get_task_name
+from mc_mjlab.tasks.registration import controller_ships_tasks
 from mc_mjlab.tasks.zero_residual.zero_residual_env_cfg import zero_residual_rl_cfg
-from mc_mjlab.utils.controller_install import controller_is_installed
 
 TASK_DIR = Path(__file__).resolve().parent.name
 
@@ -68,22 +67,14 @@ def _refuse_to_train_the_demo() -> None:
     )
 
 
-def _registrable_profiles() -> tuple[LocomanipProfile, ...]:
-  """Every profile, or none at all when the controller shipping the cart is absent."""
-  if controller_is_installed(CONTROLLER_NAME):
-    return PROFILES
-  # Its cart asset is read while the cfgs are built, so raising here would take
-  # every other task's registration down with it. docs/coupling.md#controller_is_installed
-  warnings.warn(
-    f"{CONTROLLER_NAME} is not installed: no locomanip task is registered",
-    stacklevel=2,
-  )
-  return ()
-
-
 _refuse_to_train_the_demo()
 
-for profile in _registrable_profiles():
+#: Every profile, or none when the controller shipping the cart is absent.
+REGISTERED_PROFILES = (
+  PROFILES if controller_ships_tasks(PROFILES[0].mc_rtc_yaml, TASK_DIR) else ()
+)
+
+for profile in REGISTERED_PROFILES:
   robot = get_main_robot_name(profile.mc_rtc_yaml)
   residual_id = RESIDUAL_TASK_IDS[robot]
 

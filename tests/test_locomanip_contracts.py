@@ -33,7 +33,6 @@ from mc_mjlab.tasks.locomanip.locomanip_residual_env_cfg import (
   CART_MASS_RANGE_KG,
   DECIMATION,
   FORCE_HISTORY,
-  FORCE_SENSORS,
   FRAMESKIP,
   HAND_FORCE_SENSORS,
   SAFETY_HISTORY,
@@ -218,23 +217,20 @@ def test_the_critic_sees_more_than_the_actor() -> None:
 
 
 def test_observed_evidence_carries_its_history() -> None:
-  """Verify each optional precursor or payload sensor the actor sees keeps history."""
-  terms = make_locomanip_residual_env_cfg().observations["actor"].terms
+  """Verify each fall precursor the actor sees, and the critic's force, keeps history."""
+  observations = make_locomanip_residual_env_cfg().observations
+  terms = observations["actor"].terms
   precursors = {
     "base_ang_vel",
     "root_vertical_velocity",
     "actions",
-    "controller_pos_error",
     "controller_planned_com_vel",
-    "foot_load_share",
-    "foot_normal_forces",
     *SOLE_VELOCIMETERS,
   }
-  # Which of these the actor observes is a tuning choice; their history is not.
-  for name in precursors & set(terms):
+  for name in precursors:
     assert terms[name].history_length == SAFETY_HISTORY, name
-  for name in set(FORCE_SENSORS) & set(terms):
-    assert terms[name].history_length == FORCE_HISTORY, name
+  critic = observations["critic"].terms
+  assert critic["hand_contact_force"].history_length == FORCE_HISTORY
   assert terms["manipulation_phase"].history_length == 0
 
 

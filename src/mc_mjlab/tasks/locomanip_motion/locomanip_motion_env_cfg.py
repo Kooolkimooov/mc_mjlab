@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import fields
-
 from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.managers.metrics_manager import MetricsTermCfg
 from mjlab.managers.observation_manager import ObservationGroupCfg, ObservationTermCfg
 from mjlab.managers.reward_manager import RewardTermCfg
 
+from mc_mjlab.actions.cfg_conversion import convert_action_cfg
 from mc_mjlab.actions.locomanip_motion_action import LocomanipMotionActionCfg
 from mc_mjlab.rl.motion_actor import MOTION_DECISION_GROUP
 from mc_mjlab.tasks.locomanip.locomanip_residual_env_cfg import (
@@ -36,10 +35,9 @@ def locomanip_motion_env_cfg(
     profile, play=play, request_weight=REQUEST_WEIGHT, apply_scale_gains=False
   )
   cfg.episode_length_s *= MOTION_EPISODE_SCALE
-  base = cfg.actions[accessors.ACTION_NAME]
-  carried = {field.name: getattr(base, field.name) for field in fields(base)}
-  cfg.actions[accessors.ACTION_NAME] = LocomanipMotionActionCfg(
-    **carried,
+  cfg.actions[accessors.ACTION_NAME] = convert_action_cfg(
+    cfg.actions[accessors.ACTION_NAME],
+    LocomanipMotionActionCfg,
     motion_phase_getters=(accessors.LEFT_PHASE, accessors.RIGHT_PHASE),
     motion_hold_phase=accessors.HOLD_PHASE,
   )

@@ -45,13 +45,7 @@ def safe_completion(
   env: ManagerBasedRlEnv, action_name: str = accessors.ACTION_NAME
 ) -> torch.Tensor:
   """Completion without a fall or controller failure on the final step."""
-  term = accessors.residual_action(env, action_name)
-  success = term.datastore_scalar_output(accessors.COMPLETE) > 0.0
-  success &= ~(term.controller_failed | term.controller_worker_failed)
-  for name in accessors.FALL_TERMINATIONS:
-    if name in env.termination_manager.active_terms:
-      success &= ~env.termination_manager.get_term(name)
-  return success.to(torch.float32)
+  return _completed_safely(env, action_name).to(torch.float32)
 
 
 def robot_displacement(env: ManagerBasedRlEnv) -> torch.Tensor:
@@ -67,19 +61,14 @@ def task_success(
   action_name: str = accessors.ACTION_NAME,
 ) -> torch.Tensor:
   """Completion the acceptance script would accept; read it with ``reduce="last"``."""
-  term = accessors.residual_action(env, action_name)
   # `complete` alone is the FSM reaching its hold state, which happens when the
   # waypoints expire whether or not the cart went anywhere.
-  success = term.datastore_scalar_output(accessors.COMPLETE) > 0.0
+  success = _completed_safely(env, action_name)
   success &= (
     accessors.object_position_error(env, action_name).norm(dim=-1)
     <= position_tolerance_m
   )
   success &= accessors.object_yaw_error(env, action_name).abs() <= yaw_tolerance_rad
-  success &= ~(term.controller_failed | term.controller_worker_failed)
-  for name in accessors.FALL_TERMINATIONS:
-    if name in env.termination_manager.active_terms:
-      success &= ~env.termination_manager.get_term(name)
   return success.to(torch.float32)
 
 
@@ -98,3 +87,14 @@ def cart_mass(
 ) -> torch.Tensor:
   """The payload this episode drew, in kilograms; read it with ``reduce="last"``."""
   return accessors.object_mass_kg(env, entity_name)
+
+
+def _completed_safely(env: ManagerBasedRlEnv, action_name: str) -> torch.Tensor:
+  """The FSM's completion flag, cleared by a fall or a controller fault."""
+  term = accessors.residual_action(env, action_name)
+  success = term.datastore_scalar_output(accessors.COMPLETE) > 0.0
+  success &= ~(term.controller_failed | term.controller_worker_failed)
+  for name in accessors.FALL_TERMINATIONS:
+    if name in env.termination_manager.active_terms:
+      success &= ~env.termination_manager.get_term(name)
+  return success

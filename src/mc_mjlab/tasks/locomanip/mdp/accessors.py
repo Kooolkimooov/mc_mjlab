@@ -18,43 +18,31 @@ if TYPE_CHECKING:
 
 ACTION_NAME = "mc_rtc_residual"
 
-
 ROBOT_ENTITY = "robot"
-
 
 #: The scene entity fed to mc_rtc as the ``obj`` robot. docs/locomanip.md#controller_objects
 OBJECT_ENTITY = "cart"
 
-
 #: The cart asset's only body, which the payload event and metric both name.
 OBJECT_BODY = "Body"
 
-
 REQUIRED_CONTROLLER = "LocomanipController"
-
 
 #: The scene's hand-object contact sensors, in left-then-right order.
 HAND_CONTACT_SENSORS = ("left_hand_cart", "right_hand_cart")
 
-
 OBJECT_REFERENCE_POSITION = "Locomanip::objectReferencePosition"
-
 
 OBJECT_REFERENCE_RPY = "Locomanip::objectReferenceRpy"
 
-
 LEFT_PHASE = "Locomanip::leftPhase"
-
 
 RIGHT_PHASE = "Locomanip::rightPhase"
 
-
 COMPLETE = "Locomanip::complete"
-
 
 #: ManipPhaseLabel::Hold, the phase in which a hand carries the object.
 HOLD_PHASE = 4.0
-
 
 #: Terminations that mean the robot went down, whatever the FSM believes.
 FALL_TERMINATIONS = ("fell_over", "collapsed")

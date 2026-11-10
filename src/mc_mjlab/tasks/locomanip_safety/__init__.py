@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import warnings
 from pathlib import Path
 
 from mjlab.tasks.registry import register_mjlab_task
 
-from mc_mjlab.bridge.config import get_controller_name
 from mc_mjlab.tasks.evaluation import register_evaluation
 from mc_mjlab.tasks.locomanip.evaluation import LOCOMANIP_EVALUATION
 from mc_mjlab.tasks.locomanip.locomanip_ppo_cfg import locomanip_ppo_cfg
@@ -18,14 +16,13 @@ from mc_mjlab.tasks.locomanip_safety.locomanip_safety_env_cfg import (
 )
 from mc_mjlab.tasks.locomanip_safety.runner import LocomanipSafetyRunner
 from mc_mjlab.tasks.naming import get_task_name
-from mc_mjlab.utils.controller_install import controller_is_installed
+from mc_mjlab.tasks.registration import controller_ships_tasks
 
-TASK_ID = get_task_name(
-  Path(__file__).resolve().parent.name, SAFETY_CONFIG, "position-feedback"
-)
+TASK_DIR = Path(__file__).resolve().parent.name
 
-controller_name = get_controller_name(SAFETY_CONFIG)
-if controller_is_installed(controller_name):
+TASK_ID = get_task_name(TASK_DIR, SAFETY_CONFIG, "position-feedback")
+
+if controller_ships_tasks(SAFETY_CONFIG, TASK_DIR):
   register_mjlab_task(
     task_id=TASK_ID,
     env_cfg=locomanip_safety_env_cfg(),
@@ -34,9 +31,3 @@ if controller_is_installed(controller_name):
     runner_cls=LocomanipSafetyRunner,
   )
   register_evaluation(TASK_ID, LOCOMANIP_EVALUATION)
-else:
-  warnings.warn(
-    f"{TASK_ID} was not registered because {controller_name} is not installed",
-    RuntimeWarning,
-    stacklevel=2,
-  )

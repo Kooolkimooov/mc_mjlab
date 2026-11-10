@@ -88,14 +88,6 @@ POSITION_REQUEST_WEIGHT = -0.05
 # 0.4 s at 50 Hz covers the hand-wrench filter and a footstep.
 FORCE_HISTORY = 20
 
-#: The wrench channels the policy gets: both feet, both hands.
-FORCE_SENSORS = (
-  "LeftFootForceSensor_fsensor",
-  "RightFootForceSensor_fsensor",
-  "LeftHandForceSensor_fsensor",
-  "RightHandForceSensor_fsensor",
-)
-
 #: The two hands the controller grasps the cart with, in policy order.
 HAND_FORCE_SENSORS = ("LeftHandForceSensor", "RightHandForceSensor")
 
@@ -117,10 +109,15 @@ CART_MASS_RANGE_KG = locomanip_mdp.events.CART_MASS_RANGE_KG
 CART_PUSH_FRICTION = 0.05
 
 FALL_LIMIT_ANGLE = math.radians(45.0)
+#: Share of the nominal root height below which the robot counts as down.
+MINIMUM_HEIGHT_FRACTION = 0.7
 
 #: What `verify_locomanip.py` accepts as a placed cart. docs/locomanip.md#task_success
 SUCCESS_POSITION_TOLERANCE_M = 0.15
 SUCCESS_YAW_TOLERANCE_RAD = math.radians(10.0)
+
+# 50 Hz is unreadable; every 10th step is 5 Hz. `MC_MJLAB_PRINT_RESIDUAL` retunes.
+PLAY_PRINT_RESIDUAL_EVERY = 10
 
 
 def locomanip_residual_env_cfg(
@@ -138,16 +135,21 @@ def locomanip_residual_env_cfg(
     print_residual_every=PLAY_PRINT_RESIDUAL_EVERY if play else 0,
   )
   if play:
-    cfg.scene.num_envs = 1
-    # None, not 1: `--num-envs` is applied after this, so the pool has to size
-    # itself from the env count it actually gets.
-    cfg.actions[locomanip_mdp.accessors.ACTION_NAME].num_workers = None
-    cfg.observations["actor"].enable_corruption = False
-    add_cart_mass_printout(cfg)
+    apply_play_overrides(cfg)
   return cfg
 
 
-def add_cart_mass_printout(cfg: ManagerBasedRlEnvCfg) -> None:
+def apply_play_overrides(cfg: ManagerBasedRlEnvCfg) -> None:
+  """Retune a trainable locomanip cfg for a one-robot viewer session."""
+  cfg.scene.num_envs = 1
+  # None, not 1: `--num-envs` is applied after this, so the pool has to size
+  # itself from the env count it actually gets.
+  cfg.actions[locomanip_mdp.accessors.ACTION_NAME].num_workers = None
+  cfg.observations["actor"].enable_corruption = False
+  _add_cart_mass_printout(cfg)
+
+
+def _add_cart_mass_printout(cfg: ManagerBasedRlEnvCfg) -> None:
   """Announce each episode's drawn payload, which no viewer surfaces itself."""
   # Last in the dict, so it runs after `cart_payload` has drawn.
   if "cart_payload" not in cfg.events:
@@ -394,7 +396,7 @@ def _observations() -> dict[str, ObservationGroupCfg]:
 
 def _rewards(robot_name: str, request_weight: float) -> dict[str, RewardTermCfg]:
   """Reward dynamic balance and charge near falls and unsafe contact."""
-  minimum_height = 0.7 * mc_rtc.get_default_root_position(robot_name)[2]
+  minimum_height = _minimum_height(robot_name)
   return {
     "contact_dcm_stability": RewardTermCfg(
       func=locomanip_mdp.rewards.contact_dcm_stability,
@@ -431,9 +433,13 @@ def _rewards(robot_name: str, request_weight: float) -> dict[str, RewardTermCfg]
   }
 
 
+def _minimum_height(robot_name: str) -> float:
+  """Root height, in metres, below which this robot has collapsed."""
+  return MINIMUM_HEIGHT_FRACTION * mc_rtc.get_default_root_position(robot_name)[2]
+
+
 def _terminations(robot_name: str) -> dict[str, TerminationTermCfg]:
   """Falls end the episode; a dead worker only truncates it."""
-  nominal_height = mc_rtc.get_default_root_position(robot_name)[2]
   return {
     "time_out": TerminationTermCfg(func=envs_mdp.time_out, time_out=True),
     "fell_over": TerminationTermCfg(
@@ -442,7 +448,7 @@ def _terminations(robot_name: str) -> dict[str, TerminationTermCfg]:
     "collapsed": TerminationTermCfg(
       func=mdp.terminations.collapsed,
       params={
-        "minimum_height": 0.7 * nominal_height,
+        "minimum_height": _minimum_height(robot_name),
         "limit_angle": FALL_LIMIT_ANGLE,
       },
     ),
@@ -571,7 +577,3 @@ def _sim() -> SimulationCfg:
       jacobian="sparse",
     ),
   )
-
-
-# 50 Hz is unreadable; every 10th step is 5 Hz. `MC_MJLAB_PRINT_RESIDUAL` retunes.
-PLAY_PRINT_RESIDUAL_EVERY = 10

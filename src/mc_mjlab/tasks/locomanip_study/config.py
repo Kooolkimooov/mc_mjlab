@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, fields, replace
-from typing import TYPE_CHECKING, Any
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
 
+from mc_mjlab.actions.cfg_conversion import convert_action_cfg
 from mc_mjlab.actions.grouped_residual_action import (
   GroupedResidualJointPositionActionCfg,
 )
@@ -72,8 +73,9 @@ def _narrow_residual(cfg: ManagerBasedRlEnvCfg, spec: StudySpec) -> None:
     cfg.actions[ACTION_NAME] = replace(action, residual_actuator_names=joints)
     return
 
-  values: dict[str, Any] = {f.name: getattr(action, f.name) for f in fields(action)}
-  values["residual_actuator_names"] = joints
-  cfg.actions[ACTION_NAME] = GroupedResidualJointPositionActionCfg(
-    **values, residual_groups=tuple((pattern,) for pattern in joints)
+  cfg.actions[ACTION_NAME] = convert_action_cfg(
+    action,
+    GroupedResidualJointPositionActionCfg,
+    residual_actuator_names=joints,
+    residual_groups=tuple((pattern,) for pattern in joints),
   )

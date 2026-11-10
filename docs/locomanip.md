@@ -1428,10 +1428,10 @@ roll/pitch angular speed above `FREE_TILT_RATE = 0.50` rad/s.
 The loaded-foot `foot_slip` term uses the sole velocimeters already installed on
 the robot assets. These guards leave normal swing-foot motion uncharged.
 
-Actor observations now add root height and vertical speed, foot normal loads
-and load share, sole velocities, controller joint-position error, and planned
-CoM velocity. Base angular velocity, delivered action and the new balance
-signals carry five frames of history. The critic also sees true CoM state and
+Actor observations add root height and vertical speed, sole velocities, joint
+torque and planned CoM velocity. Base angular velocity, vertical speed, joint
+torque, delivered action, planned CoM velocity and the sole velocities carry
+five frames of history. The critic also sees true CoM state and
 the measured foot ZMP offset. Cart mass and true hand-cart force remain
 critic-only because payload affects fall risk, even though cart pose and
 trajectory tracking no longer enter the actor or reward.
@@ -1461,6 +1461,10 @@ observations and rewards removed ended at the same step with the same label
 new terms did not cause the early fall in that setup; it does not validate the
 contact DCM reward under a loaded hand contact. Recheck the installed
 controller and workspace before treating a longer rollout as a reward test.
+
+**Corrected 2026-11-10:** this note listed foot normal loads, load share and
+controller joint-position error among the actor observations; none is in the
+cfg at `ea6c006`. When they left was not traced.
 
 **Runtime check, 2026-10-09, later:** `scripts/verify_locomanip.py --cycles 1`
 in that setup (zero action, fixed 10 kg, seed 42, encoder bias removed) did

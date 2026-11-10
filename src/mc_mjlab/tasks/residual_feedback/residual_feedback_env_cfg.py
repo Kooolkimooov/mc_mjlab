@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import fields
 from typing import Any
 
 from mjlab.envs import ManagerBasedRlEnvCfg
 
+from mc_mjlab.actions.cfg_conversion import convert_action_cfg
 from mc_mjlab.actions.residual_feedback_action import (
   ResidualFeedbackJointTorqueActionCfg,
 )
@@ -26,10 +26,9 @@ def residual_feedback_env_cfg(
   """ResidualMPC's env with the action swapped for the residual-feedback one."""
   cfg = residual_mpc_env_cfg(play=play, **kwargs)
   # Only the action term differs, so the two tasks stay comparable.
-  base = cfg.actions[mdp.accessors.ACTION_NAME]
-  carried = {f.name: getattr(base, f.name) for f in fields(base)}
-  cfg.actions[mdp.accessors.ACTION_NAME] = ResidualFeedbackJointTorqueActionCfg(
-    **carried,
+  cfg.actions[mdp.accessors.ACTION_NAME] = convert_action_cfg(
+    cfg.actions[mdp.accessors.ACTION_NAME],
+    ResidualFeedbackJointTorqueActionCfg,
     feedback_modalities=tuple(feedback_modalities),
     torque_channel=torque_channel,
   )
