@@ -1307,9 +1307,10 @@ successful traces without saturation-level requests; or rewards change.
 
 ## locomanip_study variants
 
-**Current:** `StudySpec` registers five ids through `get_task_name`: control,
-arms-waist, coordinated, history-10 and history-20, each one change from the
-original-scale control. Arms-waist narrows `residual_actuator_names` to
+**Current:** `StudySpec` registers six ids through `get_task_name`: control,
+arms-waist, coordinated, history-10, history-20 and credit. The first five are
+each one change from the original-scale control; credit is a deliberate bundle
+of three ([credit variant](#credit-variant)). Arms-waist narrows `residual_actuator_names` to
 `[LR](S[CPRY]|EP)` and `W[PRY]` (13 of 35 joints); the rest track mc_rtc.
 Coordinated keeps those joints behind two outputs (shared arm, shared waist):
 `GroupedResidualJointPositionAction` copies each output onto its joints before the
@@ -1343,6 +1344,85 @@ history semantics change.
   `BaseAction` sized buffers from `action_dim` before grouping existed
   (`AttributeError: _residual_action_dim`). Fixed in `ed098ff`; config tests could
   not reach it because the term needs live controllers.
+
+## credit variant
+
+**Current:** `CREDIT` in `locomanip_study/config.py` is the one bundled spec,
+untrained: `CREDIT_GAMMA = 0.999`, `CREDIT_STD = 0.15` held fixed
+(`learn_std=False`, `std_range = (0.15, 0.15)`) and
+`CREDIT_MASS_RANGE_KG = (550, 800)` under the same flat law. Rewards,
+observations, actions, authority and every other PPO setting are the control's:
+`study_ppo_cfg` applies the first two, and the other five specs keep
+`locomanip_ppo_cfg` untouched, as do the production, feedback, motion and frozen
+safety tasks. The three go together because each hides the others: a discount
+that reaches the fall cannot move a mean the trust region pins, and neither shows
+while 55% of the draw cannot change outcome. Ablate from a positive result; a
+null result counts against the bundle, not against one member.
+
+Read from the tensorboard logs of the six latest HRP5P runs, 256 envs x 64
+steps, seed 42. The completion trend is `Episode_Metrics/task_complete`
+regressed on the logging window's mean `cart_mass` and the iteration, from
+iteration 100; it coincides with std shrinking, so it is not a mean effect:
+
+| run | std on 0.05 floor from | DCM metric | `Train/mean_reward` | completion per 1000 it, mass-adjusted | r(completion, mass) | `policy_mean_rms` at end (slope per 1000 it) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `2026-10-21_10-52-44_push-friction` (1479 it) | 902 | 0.42 -> 0.50 | 12.1 -> 17.3 | +0.064 +- 0.008 | -0.83 | 0.106 (+0.036) |
+| `2026-10-22_10-00-47_no-magnitude-penalty` | 927 | 0.42 -> 0.53 | 12.6 -> 20.9 | +0.035 +- 0.005 | -0.82 | 0.145 (+0.066) |
+| `2026-10-23_17-39-18_arm-scale-2x` | 746 | 0.40 -> 0.64 | 11.1 -> 23.4 | +0.007 +- 0.005 | -0.81 | 0.152 (+0.071) |
+| `campaign-control-s42` (1708 it) | 862 | 0.42 -> 0.55 | 12.2 -> 19.4 | +0.031 +- 0.007 | -0.82 | 0.128 (+0.051) |
+| `campaign-arms-waist-s42` | 450 | 0.45 -> 0.48 | 15.0 -> 17.0 | +0.014 +- 0.005 | -0.83 | 0.110 (+0.024) |
+| `campaign-coordinated-s42` | 200 | 0.45 -> 0.46 | 14.6 -> 15.2 | +0.009 +- 0.005 | -0.82 | 0.068 (+0.010) |
+
+`CREDIT_GAMMA`. The outcome is one late event. In
+`campaign-arms-waist-s42/validation-1999`, reference arm (`model_1180`, 474
+observed episodes): 239 failures at a median 46.2 s (p10 46.1, p90 47.9), 175 in
+phase 5 and 64 in phase 6; 235 completions at 49.3 s; Hold (phase 4) lasts 33.0 s
+before it. Returns 22.5 for a completion against 13.4 for a failure, of which
+`contact_dcm_stability` pays 22.05 against 21.54 (coordinated candidate) -- the
+gap is `termination_penalty` -4.0 and `upright` about -6. At 0.997 that fall
+weighs 0.22 from 10 s earlier, 0.05 from 20 s and 0.005 from 35 s; at 0.999,
+0.61, 0.37 and 0.17. `lam` stays 0.99.
+
+`CREDIT_STD`. The learned std reached its floor in all six runs and stayed. In
+the coordinated run the sampled request-rate RMS is 0.0716 against 0.0145 for
+the mean, so about 96% of `residual_rate` is paid by noise, which is what a
+learned std can shed. The floor also bounds the step: `KL ~ dmu^2 / (2 sigma^2)`
+at `desired_kl = 0.02` allows a mean step of 0.01 at std 0.05 and 0.03 at 0.15.
+Fixed rather than floored, because a learned std starting higher is pushed down
+harder; 0.15 is the existing ceiling ([ppo.md](ppo.md#std_range)), so no new
+ceiling is introduced.
+
+Zero-mean noise probe, `logs/locomanip-study/exploration-noise-probe/`: study
+control through `run_study_conditions`, 600/625/650/675/700 kg x 8 encoder
+draws, seed 1001, fresh, 40 conditions per arm, a per-step
+`tanh(N(0, sigma))` request on all 35 joints with no policy:
+
+| sigma | completions | per mass 600/625/650/675/700 | outcome equal to sigma 0 | mean displacement / time change | `contact_dcm_stability` | `residual_magnitude` | `residual_rate` |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 17/40 | 7/6/2/1/1 of 8 | -- | -- | 21.49 | 0.00 | 0.00 |
+| 0.15 | 17/40 | 7/6/2/1/1 of 8 | 40/40 | 0.0101 m / 0.043 s | 17.50 | -1.80 | -3.59 |
+| 0.20 | 17/40 | 7/6/2/1/1 of 8 | 40/40 | 0.0135 m / 0.09 s | 15.79 | -3.09 | -6.18 |
+
+Reward columns are episode totals. Noise at either level changes no outcome, so
+it is not itself a disturbance at this authority; it does cost 9.4 of 21.5
+return at 0.15, which a fixed std cannot trade away and a learned one would.
+0.20 passed too and was not taken, to stay inside the existing ceiling. No
+worker or controller-start failures; one draw of the noise stream per arm.
+
+`CREDIT_MASS_RANGE_KG`. Training completion follows the draw, at -0.283 to
+-0.288 per 100 kg of window-mean mass in all six runs, and about 6.9 episodes
+end per iteration (16,384 transitions over ~2,390-step episodes). The band is
+the one [CART_MASS_RANGE_KG](locomanip-config-review.md#cart_mass_range_kg)
+proposed; validation cohorts keep their own fixed masses.
+
+**Re-measure if:** a reward term or weight, `lam`, `desired_kl`, the residual
+scale or joint set, or the completion edge changes; or the variant is trained,
+which replaces every expectation above with a measurement.
+
+**History:**
+- 2026-11-10 -- added from the readings above; not trained. Removing
+  `residual_magnitude` was left out: `model_1660` already measured it as worse
+  ([POSITION_REQUEST_WEIGHT](locomanip.md#position_request_weight)).
 
 ## objective_audit
 

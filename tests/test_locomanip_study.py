@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from conftest import requires_controller
-from mjlab.tasks.registry import load_env_cfg
+from mjlab.tasks.registry import load_env_cfg, load_rl_cfg
 
 from mc_mjlab.actions.grouped_residual_action import (
   GroupedResidualJointPositionActionCfg,
@@ -17,15 +19,28 @@ from mc_mjlab.actions.mc_rtc_residual_joint_position_actions import (
 )
 from mc_mjlab.bridge.config import get_main_robot_name
 from mc_mjlab.tasks.locomanip import RESIDUAL_TASK_IDS
+from mc_mjlab.tasks.locomanip.cart import cart_nominal_mass_kg
 from mc_mjlab.tasks.locomanip.locomanip_residual_env_cfg import (
   locomanip_residual_env_cfg,
 )
 from mc_mjlab.tasks.locomanip.mdp.accessors import ACTION_NAME
+from mc_mjlab.tasks.locomanip.mdp.events import mass_alpha_range
 from mc_mjlab.tasks.locomanip.profiles import HRP5P, PROFILES
 from mc_mjlab.tasks.locomanip_study import CONTROL_TASK_ID, TASK_IDS
-from mc_mjlab.tasks.locomanip_study.config import INSTANTANEOUS_TERMS, STUDY_GROUPS
+from mc_mjlab.tasks.locomanip_study.config import (
+  CREDIT,
+  INSTANTANEOUS_TERMS,
+  STUDY_GROUPS,
+)
+
+if TYPE_CHECKING:
+  from mjlab.rl import RslRlOnPolicyRunnerCfg
 
 pytestmark = requires_controller(HRP5P.mc_rtc_yaml)
+
+
+def _agent(task_id: str) -> RslRlOnPolicyRunnerCfg:
+  return cast("RslRlOnPolicyRunnerCfg", load_rl_cfg(task_id))
 
 
 def test_study_control_preserves_production_and_hardware_authority() -> None:
@@ -98,3 +113,47 @@ def test_history_variants_share_channels_and_keep_discrete_terms_instant(
     assert term.noise == control.observations["actor"].terms[name].noise
   for name in critic.keys() - actor.keys():
     assert critic[name] == control.observations["critic"].terms[name]
+
+
+def test_credit_variant_changes_only_payload_discount_and_exploration() -> None:
+  control = load_env_cfg(CONTROL_TASK_ID)
+  variant = load_env_cfg(TASK_IDS[CREDIT.suffix])
+  assert variant.actions == control.actions and variant.rewards == control.rewards
+  assert variant.observations == control.observations
+  assert variant.terminations == control.terminations
+  changed = {n for n in control.events if variant.events[n] != control.events[n]}
+  assert changed == {"cart_payload"} and list(variant.events) == list(control.events)
+  payload = variant.events["cart_payload"]
+  assert CREDIT.cart_mass_range_kg is not None
+  assert payload.params["alpha_range"] == mass_alpha_range(
+    CREDIT.cart_mass_range_kg, cart_nominal_mass_kg()
+  )
+  shared = control.events["cart_payload"].params
+  assert {k: v for k, v in payload.params.items() if k != "alpha_range"} == {
+    k: v for k, v in shared.items() if k != "alpha_range"
+  }
+
+  base = _agent(CONTROL_TASK_ID)
+  agent = _agent(TASK_IDS[CREDIT.suffix])
+  assert agent.algorithm.gamma == CREDIT.gamma != base.algorithm.gamma
+  distribution = agent.actor.distribution_cfg
+  assert distribution is not None and base.actor.distribution_cfg is not None
+  assert distribution["std_range"] == (CREDIT.fixed_std, CREDIT.fixed_std)
+  assert distribution["init_std"] == CREDIT.fixed_std
+  assert distribution["learn_std"] is False
+  untouched = {"init_std", "std_range", "learn_std"}
+  assert {k: v for k, v in distribution.items() if k not in untouched} == {
+    k: v for k, v in base.actor.distribution_cfg.items() if k not in untouched
+  }
+  assert replace(agent.algorithm, gamma=base.algorithm.gamma) == base.algorithm
+  assert agent.critic == base.critic
+  assert agent.num_steps_per_env == base.num_steps_per_env
+
+
+def test_other_variants_keep_the_shared_ppo_settings() -> None:
+  base = _agent(CONTROL_TASK_ID)
+  for suffix, task_id in TASK_IDS.items():
+    if suffix == CREDIT.suffix:
+      continue
+    agent = _agent(task_id)
+    assert agent.algorithm == base.algorithm and agent.actor == base.actor, suffix
