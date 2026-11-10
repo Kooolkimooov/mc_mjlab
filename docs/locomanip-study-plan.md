@@ -461,8 +461,10 @@ channels. All six conditions retain their completion/failure/timeout outcomes
 across all four arms; maximum time spread is 0.120003 s and displacement spread
 0.018695 m. `review-noise-repeatability.json` preserves per-condition counts.
 
-The bounded coordinator `scripts/run_locomanip_study.py` launches one standard
-train command and validates checkpoints 200 through 1800 every 200 iterations,
+The bounded coordinator `scripts/locomanip/run_locomanip_study.py` types one
+standard train command, bare and unredirected, into a tmux pane
+([tmux_launch](#tmux_launch)) and validates checkpoints 200
+through 1800 every 200 iterations,
 then the final `model_1999.pt` (2,000 zero-indexed training iterations). Every
 validation uses the full 480-condition encoder-draw cohort per arm, compared to
 the original reference. Failed/missing evaluations are recorded for attention;
@@ -1344,6 +1346,45 @@ history semantics change.
   `BaseAction` sized buffers from `action_dim` before grouping existed
   (`AttributeError: _residual_action_dim`). Fixed in `ed098ff`; config tests could
   not reach it because the term needs live controllers.
+
+## tmux_launch
+
+**Current:** nothing the campaign runs is a child process or is redirected.
+`evaluation.tmux_launch.training_session` names this directory's
+`<dir>_training` tmux session and, when it is absent, builds it with the user's
+`training` shell function (`zsh -ic training`: a `tensorboard` window and a
+`training` window; its closing `tmux attach` has no terminal and fails
+harmlessly). The coordinator runs in that `training` window: invoked anywhere
+else, the script retypes its own command there and returns, refusing a window
+that is busy or outside the repo. From there it opens one named window per run
+and types the bare command into it -- `train-<variant>-s<seed>`, then
+`validate-<variant>-s<seed>-<iteration>` for each milestone -- finding each
+process by the exact argv the pane's shell forked. Windows hold a shell, so
+they stay open after their command exits, and they are the only log:
+`train.log` and `validation-<iteration>.log` are gone, and the run directory
+keeps scalars, parameters and manifests but never printed text. With no child
+there is no exit status: `status.json` carries `tmux_session`, each run's
+`tmux_window`, `training_pid`, `training_running` and a per-validation
+`reported` (its `report.json` exists, the evaluator's last write) in place of
+`training_exit_code` and `exit_code`. Training counts as complete when no
+milestone is missing, the last being the final checkpoint. A coordinator that
+stops leaves the trainer running.
+
+**Re-measure if:** the `training` function changes its session or window
+names, which `training_session` and `TRAINING_WINDOW` repeat; or the shell stops
+forking a typed command as its direct child (an alias or wrapper around `uv`),
+which the argv match would miss.
+
+**History:**
+- 2026-11-10 -- replaced `subprocess.Popen` into `train.log` and
+  `subprocess.run` into `validation-<iteration>.log`. Under it the uv
+  wrapper sat unreaped while the coordinator blocked on a validation, so
+  `training_exit_code` read null for hours after training ended (the
+  2026-10-28 and 2026-10-30 entries above). Checked with the real `training`
+  function and zsh profile in an isolated tmux server: session built in 0.7 s,
+  the sourced workspace importable in the `training` window, both exits
+  detected. A window reads `pane_current_command = tmux` just after creation,
+  hence `idle_pane`'s settling wait.
 
 ## credit variant
 

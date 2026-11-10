@@ -27,13 +27,15 @@ def test_completed_training_drains_saved_milestones(
     checkpoint: Path, iteration: int, args: argparse.Namespace, state: dict
   ) -> None:
     visited.append(iteration)
-    state["evaluations"].append({"iteration": iteration, "exit_code": 0})
+    state["evaluations"].append({"iteration": iteration, "reported": True})
 
   monkeypatch.setattr(campaign, "evaluate", evaluate)
   monkeypatch.setattr(campaign.time, "sleep", lambda duration: None)
   state = {"task": "task", "evaluations": []}
-  campaign.monitor(Mock(poll=lambda: 0), argparse.Namespace(output=tmp_path), state)
-  assert visited == expected
+  trainer = Mock(running=Mock(side_effect=[True, False]))
+  campaign.monitor(trainer, argparse.Namespace(output=tmp_path), state)
+  assert visited == expected and trainer.running.call_count == 2
+  assert state["training_running"] is False
   assert state["status"] == ("needs_attention" if missing else "run_finished")
   assert state["missing_evaluations"] == ([400] if missing else [])
 
@@ -43,7 +45,41 @@ def test_ambiguous_run_directory_is_rejected(tmp_path: Path) -> None:
     (tmp_path / "training" / "task" / name).mkdir(parents=True)
   with pytest.raises(RuntimeError, match="more than one"):
     campaign.monitor(
-      Mock(poll=lambda: 0),
+      Mock(running=lambda: False),
       argparse.Namespace(output=tmp_path),
       {"task": "task"},
     )
+
+
+def test_relay_retypes_this_invocation_into_the_training_window(
+  monkeypatch: pytest.MonkeyPatch,
+) -> None:
+  sent: dict = {}
+  argv = ["scripts/locomanip/run_locomanip_study.py", "--variant", "credit"]
+  monkeypatch.setattr(campaign.sys, "argv", argv)
+  monkeypatch.setattr(campaign, "idle_pane", lambda target, directory: target)
+  monkeypatch.setattr(
+    campaign,
+    "launch",
+    lambda command, pane: sent.update(command=command, pane=pane) or Mock(),
+  )
+  campaign.relay_into_training_window("repo_training")
+  assert sent["command"] == ["uv", "run", "--no-sync", "python", *argv]
+  assert sent["pane"] == f"=repo_training:{campaign.TRAINING_WINDOW}"
+
+
+def test_a_validation_that_cannot_start_is_recorded_not_raised(
+  tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  checkpoint = tmp_path / "model_200.pt"
+  checkpoint.write_bytes(b"checkpoint")
+  monkeypatch.setattr(campaign, "new_window", lambda session, name, directory: name)
+  launch = Mock(side_effect=RuntimeError("no start"))
+  monkeypatch.setattr(campaign, "launch", launch)
+  state = {"task": "task", "evaluations": [], "tmux_session": "s", "label": "x-s42"}
+  args = argparse.Namespace(
+    output=tmp_path, reference=checkpoint, eval_batch_size=1, eval_workers=1
+  )
+  campaign.evaluate(checkpoint, 200, args, state)
+  assert [e["reported"] for e in state["evaluations"]] == [False]
+  assert launch.call_args.args[1] == "validate-x-s42-200"

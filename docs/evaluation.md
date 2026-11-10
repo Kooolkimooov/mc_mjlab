@@ -21,6 +21,7 @@ never import a script. The machinery the scripts share lives in
 | `study_cohort`, `study_rollout`, `study_trace`, `study_statistics`, `study_io` | the locomanip study's separate-arm matched rollouts and paired outcome statistics |
 | `pd_demand`, `phase_windows`, `phase_summary` | per-group PD demand and raw-phase event windows over study traces |
 | `objective_audit`, `study_scenarios`, `study_repeatability` | objective replay, robustness scenarios and zero-run agreement |
+| `tmux_launch` | builds the `training` tmux session, types bare commands into named windows and follows their processes; the study coordinator, its trainer and its validations |
 
 Comparison and qualification share `rollout` and nothing else. They are
 different experimental designs — different sampling, statistics and episode

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -14,6 +15,15 @@ import _scripts_path  # noqa: F401
 import mjlab  # noqa: F401
 from evaluation.identity import file_identity, revision
 from evaluation.study_io import write_json
+from evaluation.tmux_launch import (
+  TRAINING_WINDOW,
+  PaneProcess,
+  idle_pane,
+  in_training_window,
+  launch,
+  new_window,
+  training_session,
+)
 
 from mc_mjlab.tasks.locomanip_study import CONTROL_TASK_ID, TASK_IDS
 
@@ -21,7 +31,7 @@ EVALUATION_ITERATIONS = (*range(200, 2000, 200), 1999)
 
 
 def main() -> None:
-  """Keep training and validation owned by the tmux-launched coordinator."""
+  """Coordinate from the training window; every run gets a named window."""
   parser = argparse.ArgumentParser(description=__doc__)
   parser.add_argument("--variant", choices=tuple(TASK_IDS), default="control")
   parser.add_argument("--seed", type=int, choices=(42, 43, 44), default=42)
@@ -41,7 +51,15 @@ def main() -> None:
   if not reference["present"]:
     parser.error("reference checkpoint is missing")
   args.output = args.output.resolve()
-  args.output.mkdir(parents=True, exist_ok=False)
+  if args.output.exists():
+    parser.error("output directory already exists")
+
+  session = training_session(Path.cwd())
+  if not in_training_window(session):
+    relay_into_training_window(session)
+    return
+
+  args.output.mkdir(parents=True)
   task = TASK_IDS[args.variant]
   command = [
     "uv",
@@ -77,26 +95,43 @@ def main() -> None:
     "evaluation_iterations": EVALUATION_ITERATIONS,
     "evaluations": [],
     "status": "starting",
+    "tmux_session": session,
+    "label": f"{args.variant}-s{args.seed}",
   }
   save_status(args.output, state)
-  with (args.output / "train.log").open("w") as log:
-    trainer = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
-    state.update(training_pid=trainer.pid, status="training")
+
+  # Bare and unredirected: the window is the training log, and it outlives this script.
+  trainer = launch(command, new_window(session, f"train-{state['label']}", Path.cwd()))
+  print(f"[study] training in tmux {trainer.window}", flush=True)
+  state.update(
+    training_pid=trainer.pid,
+    tmux_window=trainer.window,
+    tmux_pane=trainer.pane,
+    status="training",
+  )
+  save_status(args.output, state)
+
+  try:
+    monitor(trainer, args, state)
+  finally:
+    state["training_running"] = trainer.running()
     save_status(args.output, state)
-    try:
-      monitor(trainer, args, state)
-    finally:
-      if trainer.poll() is None:
-        trainer.terminate()
-        trainer.wait()
-      state["training_exit_code"] = trainer.returncode
-      save_status(args.output, state)
 
 
-def monitor(trainer: subprocess.Popen, args: argparse.Namespace, state: dict) -> None:
+def relay_into_training_window(session: str) -> None:
+  """Retype this invocation into the session's training window."""
+  command = ["uv", "run", "--no-sync", "python", *sys.argv]
+  pane = idle_pane(f"={session}:{TRAINING_WINDOW}", Path.cwd())
+  coordinator = launch(command, pane)
+  print(f"coordinator sent to tmux {coordinator.window}; attach with `training`")
+
+
+def monitor(trainer: PaneProcess, args: argparse.Namespace, state: dict) -> None:
   """Validate saved milestones serially while training proceeds independently."""
   evaluated: set[int] = set()
   while True:
+    # Read before the pass, so checkpoints saved just before exit still get one.
+    running = trainer.running()
     runs = list((args.output / "training" / state["task"]).glob("*"))
     runs = [path for path in runs if path.is_dir()]
     if len(runs) > 1:
@@ -114,18 +149,15 @@ def monitor(trainer: subprocess.Popen, args: argparse.Namespace, state: dict) ->
           continue
         evaluate(checkpoint, iteration, args, state)
         evaluated.add(iteration)
-    code = trainer.poll()
-    state["training_exit_code"] = code
-    if code is not None:
+    state["training_running"] = running
+    if not running:
+      # The last milestone is the final checkpoint, so none missing means it trained out.
       missing = sorted(set(EVALUATION_ITERATIONS) - evaluated)
       state["missing_evaluations"] = missing
-      failed = any(e["exit_code"] != 0 for e in state["evaluations"])
-      state["status"] = (
-        "run_finished"
-        if code == 0 and not missing and not failed
-        else "needs_attention"
-      )
+      failed = any(not e["reported"] for e in state["evaluations"])
+      state["status"] = "needs_attention" if missing or failed else "run_finished"
       save_status(args.output, state)
+      print(f"[study] {state['status']}; missing {missing}", flush=True)
       return
     state["status"] = "training"
     save_status(args.output, state)
@@ -164,21 +196,38 @@ def evaluate(
     "command": command,
     "output": str(output),
     "started_at": datetime.now().astimezone().isoformat(),
-    "exit_code": None,
+    "reported": False,
   }
   state["evaluations"].append(entry)
   state["status"] = "validating"
+
+  # Its own window, left open: the evaluator's output is read there, not in a file.
+  name = f"validate-{state['label']}-{iteration}"
+  try:
+    validation = launch(command, new_window(state["tmux_session"], name, Path.cwd()))
+  except RuntimeError as error:
+    # A validation that cannot start is recorded; it must not end the campaign.
+    print(f"[study] validation {iteration}: {error}", flush=True)
+    save_status(args.output, state)
+    return
+
+  entry["tmux_window"] = validation.window
   save_status(args.output, state)
-  with (args.output / f"validation-{iteration}.log").open("w") as log:
-    result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=False)
-  entry["exit_code"] = result.returncode
+  print(f"[study] validation {iteration} in tmux {validation.window}", flush=True)
+  validation.wait()
+
   entry["finished_at"] = datetime.now().astimezone().isoformat()
   report = output / "report.json"
-  if report.is_file():
+  entry["reported"] = report.is_file()
+  if entry["reported"]:
     summary = json.loads(report.read_text())
     entry["report"] = file_identity(report)
     entry["complete_matched_data"] = summary["complete_matched_data"]
     entry["full_range_standardized"] = summary["full_range_standardized"]
+    gain = summary["full_range_standardized"]["completion_gain"]
+    print(f"[study] validation {iteration}: completion gain {gain:+.4f}", flush=True)
+  else:
+    print(f"[study] validation {iteration} left no report", flush=True)
   save_status(args.output, state)
 
 
