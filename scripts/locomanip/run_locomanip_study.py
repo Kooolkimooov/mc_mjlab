@@ -1,4 +1,4 @@
-"""Run one bounded study training job and validate each scheduled checkpoint."""
+"""Run bounded study training jobs, one seed after another, and validate each."""
 
 from __future__ import annotations
 
@@ -28,30 +28,44 @@ from evaluation.tmux_launch import (
 from mc_mjlab.tasks.locomanip_study import CONTROL_TASK_ID, TASK_IDS
 
 EVALUATION_ITERATIONS = (*range(200, 2000, 200), 1999)
+FINAL_ITERATION = EVALUATION_ITERATIONS[-1]
 
 
 def main() -> None:
   """Coordinate from the training window; every run gets a named window."""
   parser = argparse.ArgumentParser(description=__doc__)
   parser.add_argument("--variant", choices=tuple(TASK_IDS), default="control")
-  parser.add_argument("--seed", type=int, choices=(42, 43, 44), default=42)
+  parser.add_argument("--seed", type=int, nargs="+", choices=(42, 43, 44), default=[42])
   parser.add_argument("--reference", type=Path, required=True)
-  parser.add_argument("--output", type=Path, required=True)
+  parser.add_argument(
+    "--output", required=True, help="campaign directory; {seed} names one per seed"
+  )
+  parser.add_argument(
+    "--validate-at",
+    type=int,
+    nargs="+",
+    choices=EVALUATION_ITERATIONS,
+    default=list(EVALUATION_ITERATIONS),
+  )
   parser.add_argument("--eval-workers", type=int, default=4)
   parser.add_argument("--eval-batch-size", type=int, default=32)
   args = parser.parse_args()
+
   if args.eval_workers < 1 or args.eval_batch_size < 1:
     parser.error("positive evaluation worker and batch counts required")
-  dirty = subprocess.check_output(
-    ["git", "diff", "HEAD", "--name-only"], text=True
-  ).splitlines()
-  if set(dirty) - {"pyproject.toml"}:
+  if len(set(args.seed)) != len(args.seed):
+    parser.error("name each seed once")
+  if len(args.seed) > 1 and "{seed}" not in args.output:
+    parser.error("several seeds need {seed} in --output")
+  if FINAL_ITERATION not in args.validate_at:
+    parser.error(f"--validate-at must include {FINAL_ITERATION}: it ends a run")
+  if uncommitted():
     parser.error("commit source/configuration changes before launching training")
   reference = file_identity(args.reference)
   if not reference["present"]:
     parser.error("reference checkpoint is missing")
-  args.output = args.output.resolve()
-  if args.output.exists():
+  outputs = [Path(args.output.format(seed=seed)).resolve() for seed in args.seed]
+  if any(output.exists() for output in outputs):
     parser.error("output directory already exists")
 
   session = training_session(Path.cwd())
@@ -59,6 +73,32 @@ def main() -> None:
     relay_into_training_window(session)
     return
 
+  head = revision(Path.cwd())["head"]
+  for seed, output in zip(args.seed, outputs, strict=True):
+    # The checkout is shared; a later seed must train what the first one did.
+    if revision(Path.cwd())["head"] != head or uncommitted():
+      print(f"[study] source changed since launch; seed {seed} not started", flush=True)
+      return
+    run = argparse.Namespace(**{**vars(args), "seed": seed, "output": output})
+    run_seed(run, session, reference)
+
+
+def uncommitted() -> set[str]:
+  """Tracked changes other than the machine-local dependency override."""
+  dirty = subprocess.check_output(["git", "diff", "HEAD", "--name-only"], text=True)
+  return set(dirty.splitlines()) - {"pyproject.toml"}
+
+
+def relay_into_training_window(session: str) -> None:
+  """Retype this invocation into the session's training window."""
+  command = ["uv", "run", "--no-sync", "python", *sys.argv]
+  pane = idle_pane(f"={session}:{TRAINING_WINDOW}", Path.cwd())
+  coordinator = launch(command, pane)
+  print(f"coordinator sent to tmux {coordinator.window}; attach with `training`")
+
+
+def run_seed(args: argparse.Namespace, session: str, reference: dict) -> None:
+  """Train one seed in its own window and validate its scheduled checkpoints."""
   args.output.mkdir(parents=True)
   task = TASK_IDS[args.variant]
   command = [
@@ -92,7 +132,7 @@ def main() -> None:
     "seed": args.seed,
     "task": task,
     "budget": {"envs": 256, "rollout_steps": 64, "iterations": 2000},
-    "evaluation_iterations": EVALUATION_ITERATIONS,
+    "evaluation_iterations": sorted(args.validate_at),
     "evaluations": [],
     "status": "starting",
     "tmux_session": session,
@@ -118,16 +158,9 @@ def main() -> None:
     save_status(args.output, state)
 
 
-def relay_into_training_window(session: str) -> None:
-  """Retype this invocation into the session's training window."""
-  command = ["uv", "run", "--no-sync", "python", *sys.argv]
-  pane = idle_pane(f"={session}:{TRAINING_WINDOW}", Path.cwd())
-  coordinator = launch(command, pane)
-  print(f"coordinator sent to tmux {coordinator.window}; attach with `training`")
-
-
 def monitor(trainer: PaneProcess, args: argparse.Namespace, state: dict) -> None:
   """Validate saved milestones serially while training proceeds independently."""
+  schedule = state["evaluation_iterations"]
   evaluated: set[int] = set()
   while True:
     # Read before the pass, so checkpoints saved just before exit still get one.
@@ -139,7 +172,7 @@ def monitor(trainer: PaneProcess, args: argparse.Namespace, state: dict) -> None
     run = runs[0] if runs else None
     if run is not None:
       state["run_directory"] = str(run)
-      for iteration in EVALUATION_ITERATIONS:
+      for iteration in schedule:
         checkpoint = run / f"model_{iteration}.pt"
         if iteration in evaluated or not checkpoint.is_file():
           continue
@@ -151,8 +184,8 @@ def monitor(trainer: PaneProcess, args: argparse.Namespace, state: dict) -> None
         evaluated.add(iteration)
     state["training_running"] = running
     if not running:
-      # The last milestone is the final checkpoint, so none missing means it trained out.
-      missing = sorted(set(EVALUATION_ITERATIONS) - evaluated)
+      # The schedule ends at the final checkpoint: none missing means it trained out.
+      missing = sorted(set(schedule) - evaluated)
       state["missing_evaluations"] = missing
       failed = any(not e["reported"] for e in state["evaluations"])
       state["status"] = "needs_attention" if missing or failed else "run_finished"

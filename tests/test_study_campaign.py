@@ -31,13 +31,90 @@ def test_completed_training_drains_saved_milestones(
 
   monkeypatch.setattr(campaign, "evaluate", evaluate)
   monkeypatch.setattr(campaign.time, "sleep", lambda duration: None)
-  state = {"task": "task", "evaluations": []}
+  schedule = list(campaign.EVALUATION_ITERATIONS)
+  state = {"task": "task", "evaluations": [], "evaluation_iterations": schedule}
   trainer = Mock(running=Mock(side_effect=[True, False]))
   campaign.monitor(trainer, argparse.Namespace(output=tmp_path), state)
   assert visited == expected and trainer.running.call_count == 2
   assert state["training_running"] is False
   assert state["status"] == ("needs_attention" if missing else "run_finished")
   assert state["missing_evaluations"] == ([400] if missing else [])
+
+
+def test_only_scheduled_checkpoints_are_validated(
+  tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  run = tmp_path / "training" / "task" / "only-run"
+  run.mkdir(parents=True)
+  for iteration in campaign.EVALUATION_ITERATIONS:
+    (run / f"model_{iteration}.pt").write_bytes(b"checkpoint")
+  visited = []
+
+  def evaluate(
+    checkpoint: Path, iteration: int, args: argparse.Namespace, state: dict
+  ) -> None:
+    visited.append(iteration)
+    state["evaluations"].append({"iteration": iteration, "reported": True})
+
+  monkeypatch.setattr(campaign, "evaluate", evaluate)
+  monkeypatch.setattr(campaign.time, "sleep", lambda duration: None)
+  final = [campaign.FINAL_ITERATION]
+  state = {"task": "task", "evaluations": [], "evaluation_iterations": final}
+  campaign.monitor(
+    Mock(running=lambda: False), argparse.Namespace(output=tmp_path), state
+  )
+  assert visited == final and state["status"] == "run_finished"
+
+
+def _queue(
+  monkeypatch: pytest.MonkeyPatch, tmp_path: Path, heads: list[str], *extra: str
+) -> list[tuple[int, Path]]:
+  """Run main as the training window would, recording each seed it starts."""
+  started: list[tuple[int, Path]] = []
+  argv = ["run_locomanip_study.py", "--variant", "credit", "--reference", "ref.pt"]
+  output = str(tmp_path / "campaign-credit-s{seed}")
+  monkeypatch.setattr(campaign.sys, "argv", [*argv, "--output", output, *extra])
+  monkeypatch.setattr(campaign, "uncommitted", set)
+  monkeypatch.setattr(campaign, "file_identity", lambda path: {"present": True})
+  monkeypatch.setattr(campaign, "training_session", lambda directory: "s")
+  monkeypatch.setattr(campaign, "in_training_window", lambda session: True)
+  revisions = iter(heads)
+  monkeypatch.setattr(campaign, "revision", lambda path: {"head": next(revisions)})
+  monkeypatch.setattr(
+    campaign,
+    "run_seed",
+    lambda args, session, reference: started.append((args.seed, args.output)),
+  )
+  campaign.main()
+  return started
+
+
+def test_seeds_run_in_order_each_in_its_own_directory(
+  tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  started = _queue(monkeypatch, tmp_path, ["a"] * 3, "--seed", "43", "44")
+  assert started == [
+    (43, tmp_path / "campaign-credit-s43"),
+    (44, tmp_path / "campaign-credit-s44"),
+  ]
+
+
+def test_a_moved_checkout_stops_the_queue(
+  tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  started = _queue(monkeypatch, tmp_path, ["a", "a", "b"], "--seed", "43", "44")
+  assert [seed for seed, _ in started] == [43]
+
+
+@pytest.mark.parametrize(
+  "extra",
+  [("--seed", "43", "43"), ("--validate-at", "1800")],
+)
+def test_the_queue_refuses_an_ambiguous_request(
+  tmp_path: Path, monkeypatch: pytest.MonkeyPatch, extra: tuple[str, ...]
+) -> None:
+  with pytest.raises(SystemExit):
+    _queue(monkeypatch, tmp_path, ["a"] * 3, *extra)
 
 
 def test_ambiguous_run_directory_is_rejected(tmp_path: Path) -> None:
@@ -47,7 +124,7 @@ def test_ambiguous_run_directory_is_rejected(tmp_path: Path) -> None:
     campaign.monitor(
       Mock(running=lambda: False),
       argparse.Namespace(output=tmp_path),
-      {"task": "task"},
+      {"task": "task", "evaluation_iterations": [campaign.FINAL_ITERATION]},
     )
 
 

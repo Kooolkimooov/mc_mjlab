@@ -465,7 +465,8 @@ The bounded coordinator `scripts/locomanip/run_locomanip_study.py` types one
 standard train command, bare and unredirected, into a tmux pane
 ([tmux_launch](#tmux_launch)) and validates checkpoints 200
 through 1800 every 200 iterations,
-then the final `model_1999.pt` (2,000 zero-indexed training iterations). Every
+then the final `model_1999.pt` (2,000 zero-indexed training iterations);
+`--validate-at` narrows that schedule ([credit seeds](#credit-seeds)). Every
 validation uses the full 480-condition encoder-draw cohort per arm, compared to
 the original reference. Failed/missing evaluations are recorded for attention;
 they do not stop healthy training. Validation does not imply promotion. Status
@@ -1464,6 +1465,26 @@ which replaces every expectation above with a measurement.
 - 2026-11-10 -- added from the readings above; not trained. Removing
   `residual_magnitude` was left out: `model_1660` already measured it as worse
   ([POSITION_REQUEST_WEIGHT](locomanip.md#position_request_weight)).
+
+## credit seeds
+
+**Current:** seeds 43 and 44 of the credit variant, queued in one coordinator
+so they train one after the other (`--seed 43 44`, `--output` with `{seed}`),
+each validating only `model_1999` (`--validate-at 1999`). That is the best
+seed-42 checkpoint on the primary statistic: full-range completion gain
++0.490 [0.452, 0.527] against `model_1180`, ahead of 1600 and 1800 (+0.477
+each); the transition-band gains of the three are 0.611-0.615. Every
+other checkpoint is still saved every 20 iterations, so a wider schedule can be
+validated later without retraining. Before each seed the coordinator checks
+that HEAD has not moved and the tree is clean, and stops the queue otherwise:
+the checkout is shared and the queue runs about 20 h.
+
+**Re-measure if:** a seed's `model_1999` loses the paired gain, which reopens
+checkpoint selection for that seed.
+
+**History:**
+- 2026-11-12 -- seed 42 finished all ten validations: every checkpoint positive,
+  failure gates passing from 400 on, no worker failures.
 
 ## objective_audit
 
