@@ -10,6 +10,10 @@ import numpy as np
 
 from evaluation.study_cohort import TRANSITION_GRID, StudyCohort
 
+# Stall, not stride: walking falls with mass. docs/locomanip-study-plan.md#halt_floor
+HALT_FLOOR = 0.5
+WALKING_RATIO = 0.9
+
 
 def measured(row: dict | None) -> TypeGuard[dict]:
   """A measured timeout is usable; infrastructure or nonfinite data is not."""
@@ -79,6 +83,15 @@ def summarize(rows: list[dict], cohort: StudyCohort, samples: int = 10000) -> di
       displacement = (
         sum(p["robot_displacement_m"] for _, p in jointly_completed) / denominator
       )
+
+  halts = _halted_completions(pairs)
+  no_halting_increase = None
+  if halts is not None:
+    no_halting_increase = len(halts["candidate"]) <= len(halts["reference"])
+  walking = None
+  if displacement is not None and no_halting_increase is not None:
+    walking = displacement >= WALKING_RATIO and no_halting_increase
+
   return {
     "promote": False,
     "verdict": "not_measured" if missing else "campaign_gates_pending",
@@ -106,7 +119,9 @@ def summarize(rows: list[dict], cohort: StudyCohort, samples: int = 10000) -> di
     "no_failure_increase": failure_gate,
     "no_incomplete_increase": timeout_gate,
     "jointly_completed_displacement_ratio": displacement,
-    "walking_preserved": displacement >= 0.95 if displacement is not None else None,
+    "halted_completions": halts,
+    "no_halting_increase": no_halting_increase,
+    "walking_preserved": walking,
     "pending_gates": [
       "both baseline references",
       "physical limits and fault containment",
@@ -153,6 +168,39 @@ def _cell(pairs: list[tuple[dict, dict]], samples: int, nominal: bool) -> dict:
     <= counts["reference"]["combined_failure"],
     "no_incomplete_increase": counts["candidate"]["incomplete"]
     <= counts["reference"]["incomplete"],
+  }
+
+
+def _halted_completions(pairs: list[tuple[dict, dict]]) -> dict | None:
+  """Each arm's completions short of HALT_FLOOR of the reference walk at that mass."""
+  completed = [b for b, _ in pairs if b["complete"]]
+  if not completed:
+    return None
+
+  # Least squares through the reference's walks; flat when they share one mass.
+  x = np.array([b["mass_kg"] for b in completed], dtype=float)
+  y = np.array([b["robot_displacement_m"] for b in completed], dtype=float)
+  slope = 0.0 if len(set(x)) == 1 else float(np.polyfit(x, y, 1)[0])
+  intercept = float(y.mean() - slope * x.mean())
+  expected = {b["mass_kg"]: intercept + slope * b["mass_kg"] for b, _ in pairs}
+
+  flagged = {
+    arm: [
+      {
+        "condition_id": row["condition_id"],
+        "displacement_m": row["robot_displacement_m"],
+        "expected_m": expected[row["mass_kg"]],
+      }
+      for row in (pair[index] for pair in pairs)
+      if row["complete"]
+      and row["robot_displacement_m"] < HALT_FLOOR * expected[row["mass_kg"]]
+    ]
+    for index, arm in enumerate(("reference", "candidate"))
+  }
+  return {
+    "floor": HALT_FLOOR,
+    "expected_displacement": {"intercept_m": intercept, "slope_m_per_kg": slope},
+    **flagged,
   }
 
 

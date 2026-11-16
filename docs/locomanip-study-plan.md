@@ -362,8 +362,9 @@ A promoted candidate must satisfy all of these against zero and learned referenc
    mass stratum; report tilt/collapse separately but judge their union.
 5. Held-out safe completion gain over original-scale reference with paired **95%**
    interval excluding zero.
-6. At least **95%** reference displacement on jointly completed matched cases,
-   without more incomplete/timeouts.
+6. No more halted completions than the reference ([HALT_FLOOR](#halt_floor)),
+   at least **90%** reference displacement on jointly completed matched cases,
+   and no more incomplete/timeouts. Amended 2026-11-16 from a 95% ratio alone.
 7. Safety checks pass on both additional training seeds.
 
 Inconclusive evidence never promotes. If none passes, retain production and
@@ -1029,6 +1030,13 @@ smokes verified mechanisms and checkpoint compatibility only.
 
 ## Amendments
 
+- 2026-11-16 — Criterion 6 (user decision): the 95% jointly-completed
+  displacement ratio alone is replaced by a per-run halting check against the
+  reference plus a 90% ratio ([HALT_FLOOR](#halt_floor)). The ratio rejected
+  credit-s43 (0.947) for strides about 4 cm shorter at every mass, while
+  credit-s44 passed it (1.007) holding a 0.152 m completion at 850 kg.
+  Amended before any held-out evaluation. Archived validations keep their
+  `report.json`; `rescored-report.json` beside each applies the amended check.
 - 2026-10-27 16:10 — S1/S5/S9: the user accepts the existing recent run as the
   seed-42 control. Recursive comparison finds **zero differences in the saved
   training contract**, and the policy-interface hashes are identical:
@@ -1485,6 +1493,50 @@ checkpoint selection for that seed.
 **History:**
 - 2026-11-12 -- seed 42 finished all ten validations: every checkpoint positive,
   failure gates passing from 400 on, no worker failures.
+- 2026-11-13/14 -- `model_1999` of seeds 43, 44 and the seed-43 control
+  (slot 11), each against `model_1180` on the 480-condition cohort:
+
+  | Run | Completed, reference -> run | Full-range gain (95% CI) | Transition gain | Jointly-completed displacement ratio |
+  | --- | --- | --- | --- | --- |
+  | credit-s43 | 234 -> 472 | +0.496 [0.456, 0.535] | +0.622 | 0.947 |
+  | credit-s44 | 235 -> 472 | +0.494 [0.456, 0.533] | +0.618 | 1.007 |
+  | control-s43 | 236 -> 216 | -0.042 [-0.069, -0.017] | -0.066 [-0.108, -0.028] | 0.978 |
+
+  Failure and incomplete gates pass for both credit seeds and fail for the
+  control; no worker failures, 7-8 controller start failures per report.
+
+## HALT_FLOOR
+
+**Current:** criterion 6's walking check. A completed run is *halted* when it
+covers under `HALT_FLOOR` (0.5) of the reference's walk at its mass: a
+least-squares line through the reference arm's completed runs, flat when they
+share one mass, extrapolated past the heaviest mass the reference completes.
+`no_halting_increase` requires no more halted runs than the reference;
+`walking_preserved` adds a jointly-completed ratio of at least `WALKING_RATIO`
+(0.9). Both count every completion, so the heavy carts only the candidate
+completes are checked too.
+
+Walking falls with mass even for the reference (credit-s42 validation-1999,
+reference medians 0.936 m at 400 kg to 0.633 m at 750 kg). The fitted line
+reaches 0.454-0.476 m at 900 kg across the archived validations, below the
+0.524-0.564 m median credit completion there, so the extrapolated floor errs
+lenient. Rescored over all 34 archived reports
+(`scripts/locomanip/rescore_locomanip_study.py`): `model_1180` has 0-1 halted
+completions per 480. Credit `model_1999` has 0 (s42), 0 (s43) and 1 (s44:
+`seed=1001/mass=850/repeat=2/lifecycle=recycled`, 0.152 m against 0.518 m
+expected, 28 degrees maximum tilt, 0.598 m minimum height; other 850 kg
+completions stay within 11.6 degrees and above 0.721 m). Jointly-completed
+ratios of all residual policies span 0.947-1.016.
+
+**Re-measure if:** the walk's duration or the push phases change, or the
+reference's completions stop falling roughly linearly with mass.
+
+**History:**
+- 2026-11-16 -- replaced a 95% jointly-completed ratio alone. It rejected
+  credit-s43 (0.947; 0.94-0.97 at every mass including 400 kg, unchanged
+  end time) for shorter strides, and could not see a stall: it compares only
+  runs both arms complete, which excludes the heavy carts the credit gain comes
+  from, and averages a single halt away.
 
 ## objective_audit
 

@@ -10,7 +10,12 @@ import torch
 from evaluation.locomanip_inputs import assert_payload_masses, draw_encoder_bias
 from evaluation.study_cohort import StudyCohort
 from evaluation.study_repeatability import compare_sources
-from evaluation.study_statistics import measured, summarize
+from evaluation.study_statistics import (
+  HALT_FLOOR,
+  WALKING_RATIO,
+  measured,
+  summarize,
+)
 from evaluation.study_trace import StudyTrace
 
 
@@ -41,6 +46,49 @@ def test_timeouts_are_measured_and_not_promoted() -> None:
   assert report["full_range_standardized"]["completion_gain_ci95"] == [0, 0]
   assert not report["promote"]
   assert report["walking_preserved"] is None
+
+
+def walking(cohort: StudyCohort) -> list[dict]:
+  """Every run completes; the walk shortens linearly with mass, 1 m at 600 kg."""
+  rows = records(cohort)
+  for row in rows:
+    walk = 1.0 - 0.002 * (row["mass_kg"] - 600)
+    row.update(complete=True, timeout=False, robot_displacement_m=walk)
+  return rows
+
+
+def test_a_stall_only_the_candidate_completes_fails_walking() -> None:
+  cohort = StudyCohort(masses=(600, 700), seeds=(1001,), draws=8)
+  rows = walking(cohort)
+  reference, candidate = (
+    next(r for r in rows if r["mass_kg"] == 700 and r["arm"] == arm)
+    for arm in ("reference", "candidate")
+  )
+  reference.update(complete=False, timeout=True)
+  candidate["robot_displacement_m"] *= HALT_FLOOR / 2
+  report = summarize(rows, cohort, samples=100)
+  assert report["jointly_completed_displacement_ratio"] == pytest.approx(1.0)
+  halts = report["halted_completions"]
+  assert halts["expected_displacement"]["slope_m_per_kg"] == pytest.approx(-0.002)
+  assert [h["condition_id"] for h in halts["candidate"]] == [candidate["condition_id"]]
+  assert halts["reference"] == []
+  assert report["no_halting_increase"] is False
+  assert report["walking_preserved"] is False
+
+
+@pytest.mark.parametrize("masses", [(600,), (600, 700)])
+@pytest.mark.parametrize("margin", [0.01, -0.01])
+def test_a_uniformly_shorter_stride_is_judged_by_the_ratio(
+  masses: tuple[int, ...], margin: float
+) -> None:
+  cohort = StudyCohort(masses=masses, seeds=(1001,), draws=4)
+  rows = walking(cohort)
+  for row in rows:
+    if row["arm"] == "candidate":
+      row["robot_displacement_m"] *= WALKING_RATIO + margin
+  report = summarize(rows, cohort, samples=100)
+  assert report["no_halting_increase"] is True
+  assert report["walking_preserved"] is (margin > 0)
 
 
 @pytest.mark.parametrize(
