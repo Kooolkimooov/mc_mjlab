@@ -23,7 +23,7 @@ use Asia/Tokyo (UTC+09:00). Raw traces and checkpoints stay outside Git.
 | S9.2 arms-waist | complete | Source `4fde1ed`; 2,000 iterations / 32,768,000 transitions; ten complete validation reports / 9,600 episode records; training exit 0 and no missing evaluations | rejected: every evaluated checkpoint has lower completion with negative paired CI and more failures | `campaign-arms-waist-s42/`; final model_1999 | Preserve negative result; continue independent coordinated variant | 2026-10-29 10:15 +09:00 |
 | S9.2n arms-waist follow-ups | skipped | No eligible interval in any of ten scheduled reports; all failure/completion gates fail | neighbour rule not triggered; no held-out/replication or combined-history branch for this rejected component | Reports 200-1999 | Other unmeasured checkpoints remain unmeasured; no claim about all saved snapshots | 2026-10-29 10:15 +09:00 |
 | S9.3 coordinated | active | Source `fe7c6a7`; completed 2,000 iterations / 32,768,000 transitions at 18:27 October 29; final checkpoint finite; validations through 1400 complete | every evaluated checkpoint has lower completion with negative paired CI and more failures; no promotion | `campaign-coordinated-s42/`; model_1999 | Validation-1600 active (352/960 records), then 1800/1999 | 2026-10-30 10:25 +09:00 |
-| S9 credit candidate | frozen | [Frozen candidate](#frozen-candidate): neighbours 1960/1980 validated, zero-residual reference with PD telemetry, end-stability probe | s42 `model_1999` +0.490 [0.452, 0.527] vs `model_1180`, +0.594 [0.560, 0.625] vs zero; 4 non-start failures, all at 900 kg | `campaign-credit-s42/validation-{1960,1980,1999,1999-zero}`, `end-stability/` | Held-out against both references with PD telemetry (~20 h) | 2026-11-17 +09:00 |
+| S9 credit candidate | held-out measured | [Frozen candidate](#frozen-candidate): held-out against `model_1180` and zero residual with PD telemetry | held-out +0.467 [0.451, 0.482] vs `model_1180`, +0.551 [0.536, 0.565] vs zero; 2,802/2,880 completed; criteria 1, 4, 5, 6 pass, 2 except brief wrist saturation in 2 draws at 550 kg | `campaign-credit-s42/held-out-1999{,-zero}`, `figures-held-out/` | Nominal cohort (criterion 3); optional new-build rerun of validation-1999 | 2026-11-18 +09:00 |
 | S10 identification | active | `mc_mjlab.identification` `57c92d8`: shared log, fits within synthetic tolerances (6 tests), robot-only hashed calibration gate | simulator 700 kg trace fitted on first half, held-out RMSE recorded; no robot data | `identification/zero-700-fresh.json` | Calibration procedure note; robot data external | 2026-10-26 15:55 +09:00 |
 
 ## Planned configuration checklist
@@ -1549,11 +1549,41 @@ both with `--pd-telemetry --batch-size 32 --workers 4`, run in parallel in
 `campaign-credit-s42/held-out-1999` against `model_1180` and
 `campaign-credit-s42/held-out-1999-zero` against zero residual.
 
+Held-out results (source `1212cec`, 0 worker failures, 5 controller start
+failures per run, 2 of them in the candidate arm):
+
+| Reference | Completed, reference -> candidate | Full-range gain (95% CI) | Transition gain (95% CI) | Displacement ratio | Halted, reference / candidate |
+| --- | --- | --- | --- | --- | --- |
+| `model_1180` | 1,457 -> 2,802 | +0.467 [0.451, 0.482] | +0.595 [0.573, 0.619] | 0.976 | 2 / 0 |
+| zero residual | 1,216 -> 2,802 | +0.551 [0.536, 0.565] | +0.733 [0.711, 0.754] | 0.967 | 1 / 0 |
+
+No mass stratum shows a failure or incomplete increase against either
+reference. The candidate's 76 non-start failures sit at 725 kg and above:
+850 kg 18/192, 900 kg 50/192, against 0/32 and 4/32 on validation. Per-seed
+spread is wide (850 kg: 12, 2 and 4 of 64 for seeds 2001-2003), so two
+validation seeds cannot pin the heavy-mass rate. The two candidate arms agree
+on all 2,880 conditions. PD saturation (episodes with any saturated joint)
+falls in every group: arms at most 8% (900 kg) against 70-97% for both
+references from 775 kg; legs 0 against up to 36%; wrists 0-11% up to 775 kg,
+then 19/27/49% against 81-99%. The only rise is wrists at 550 kg: 4 of 192
+completed episodes (2 draws), peak 1.05 of the limit, longest continuous 35 ms,
+against 0 for both references.
+
 **Re-measure if:** the candidate's task, checkpoint or controller provenance
 changes. Held-out results do not reopen selection.
 
 **History:**
 - 2026-11-16 -- frozen after validation-1960/1980 (14:53-18:10, in parallel).
+- 2026-11-17 20:11 -- the workspace observers were rebuilt mid-run:
+  state-observation `01e38f31` -> `76f189ee` (arnaud/master) and
+  mc_state_observation `d3ea3ec` -> `f6ead67` (arnaud/main). Each batch spawns
+  fresh workers, so the old build ran reference batches 0-81 of `held-out-1999`
+  and 0-82 of `held-out-1999-zero`; every later batch, the whole candidate arm
+  included, ran on the new build (verified from the workers' mapped libraries).
+  The change is meant to be purely additive (LocomanipController's Attitude
+  observer keeps its filter settings; only the input API moved). Checkpoint
+  provenance does not hash observer libraries, so nothing flagged it. Kept
+  as-is, by decision.
 
 ## HALT_FLOOR
 
