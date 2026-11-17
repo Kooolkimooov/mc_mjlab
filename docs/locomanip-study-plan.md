@@ -23,6 +23,7 @@ use Asia/Tokyo (UTC+09:00). Raw traces and checkpoints stay outside Git.
 | S9.2 arms-waist | complete | Source `4fde1ed`; 2,000 iterations / 32,768,000 transitions; ten complete validation reports / 9,600 episode records; training exit 0 and no missing evaluations | rejected: every evaluated checkpoint has lower completion with negative paired CI and more failures | `campaign-arms-waist-s42/`; final model_1999 | Preserve negative result; continue independent coordinated variant | 2026-10-29 10:15 +09:00 |
 | S9.2n arms-waist follow-ups | skipped | No eligible interval in any of ten scheduled reports; all failure/completion gates fail | neighbour rule not triggered; no held-out/replication or combined-history branch for this rejected component | Reports 200-1999 | Other unmeasured checkpoints remain unmeasured; no claim about all saved snapshots | 2026-10-29 10:15 +09:00 |
 | S9.3 coordinated | active | Source `fe7c6a7`; completed 2,000 iterations / 32,768,000 transitions at 18:27 October 29; final checkpoint finite; validations through 1400 complete | every evaluated checkpoint has lower completion with negative paired CI and more failures; no promotion | `campaign-coordinated-s42/`; model_1999 | Validation-1600 active (352/960 records), then 1800/1999 | 2026-10-30 10:25 +09:00 |
+| S9 credit candidate | frozen | [Frozen candidate](#frozen-candidate): neighbours 1960/1980 validated, zero-residual reference with PD telemetry, end-stability probe | s42 `model_1999` +0.490 [0.452, 0.527] vs `model_1180`, +0.594 [0.560, 0.625] vs zero; 4 non-start failures, all at 900 kg | `campaign-credit-s42/validation-{1960,1980,1999,1999-zero}`, `end-stability/` | Held-out against both references with PD telemetry (~20 h) | 2026-11-17 +09:00 |
 | S10 identification | active | `mc_mjlab.identification` `57c92d8`: shared log, fits within synthetic tolerances (6 tests), robot-only hashed calibration gate | simulator 700 kg trace fitted on first half, held-out RMSE recorded; no robot data | `identification/zero-700-fresh.json` | Calibration procedure note; robot data external | 2026-10-26 15:55 +09:00 |
 
 ## Planned configuration checklist
@@ -1505,6 +1506,55 @@ checkpoint selection for that seed.
   Failure and incomplete gates pass for both credit seeds and fail for the
   control; no worker failures, 7-8 controller start failures per report.
 
+## Frozen candidate
+
+**Current:** credit seed 42 `model_1999` (task
+`Mc-Mjlab-Locomanip-Study-Locomanipcontroller-Hrp5P-Credit`, trained at
+`2731f4d`, SHA-256
+`b7ede105c1c4bc313d9dc6ee5013257ac7dc10f6e3742cbbe8fc868c2d20cdd6`) is frozen for
+held-out qualification. Selection order is safety, safe completion, then physical
+demand. Neighbouring saved checkpoints against `model_1180` (SHA-256
+`dd5530445dfa…6300`) on the 480-condition validation cohort, source `3db8d23`:
+
+| Checkpoint | Completed, reference -> candidate | Full-range gain (95% CI) | Transition gain | Failures (first-step controller) | Halted |
+| --- | --- | --- | --- | --- | --- |
+| 1800 | 235 -> 464 | +0.477 [0.435, 0.517] | +0.615 | 16 (2) | 0 |
+| 1960 | 237 -> 468 | +0.481 [0.442, 0.521] | +0.615 | 12 (4) | 0 |
+| 1980 | 237 -> 472 | +0.490 [0.452, 0.527] | +0.615 | 8 (4) | 0 |
+| 1999 | 237 -> 472 | +0.490 [0.452, 0.527] | +0.611 | 8 (4) | 0 |
+
+1980 and 1999 fail the same four conditions (seed 1001 900 kg repeat 5 and seed
+1002 900 kg repeat 4, both lifecycles) and differ only in which four first-step
+controller failures they draw. Those follow the encoder draw under every policy,
+zero included (seed 1001 650 kg repeat 1 and 850 kg repeat 3, seed 1002 700 kg
+repeat 3); which lifecycle fails varies between runs. 1800 and 1960 still fail
+seed 1001 850 kg repeat 2, the draw seed 44 falls on. Physical demand was not
+measured for 1980: two policies with identical outcomes, so 1999 was taken as
+the scheduled final checkpoint and the one with zero-reference and PD evidence.
+
+Against zero residual (`validation-1999-zero`, `--pd-telemetry`): completed
+187 -> 472, gain +0.594 [0.560, 0.625], transition +0.781 [0.733, 0.826];
+failures 293 -> 8; halted 0 -> 0; jointly-completed displacement ratio 0.965;
+no worker failures. Share of the 32 episodes per mass with any joint at its
+torque limit, zero -> credit: arms 6-81% from 650 kg -> 0 except 6% at 900 kg;
+legs up to 41% -> 0 everywhere; wrists 12-100% from 600 kg -> 0 up to 700 kg,
+then 6-25% and 50% at 900 kg. Credit raises the median wrist peak below 600 kg
+(0.66-0.83 of the limit against 0.36-0.62), without saturating. Zero-residual
+episodes mostly saturate in the seconds before they fall, so heavy-mass
+comparisons favour the arm that completes.
+
+Held-out (`--held-out`: seeds 2001-2003, 32 draws, 2,880 conditions per arm),
+both with `--pd-telemetry --batch-size 32 --workers 4`, run in parallel in
+`mc_mjlab_training`:
+`campaign-credit-s42/held-out-1999` against `model_1180` and
+`campaign-credit-s42/held-out-1999-zero` against zero residual.
+
+**Re-measure if:** the candidate's task, checkpoint or controller provenance
+changes. Held-out results do not reopen selection.
+
+**History:**
+- 2026-11-16 -- frozen after validation-1960/1980 (14:53-18:10, in parallel).
+
 ## HALT_FLOOR
 
 **Current:** criterion 6's walking check. A completed run is *halted* when it
@@ -1532,6 +1582,17 @@ ratios of all residual policies span 0.947-1.016.
 reference's completions stop falling roughly linearly with mass.
 
 **History:**
+- 2026-11-16 -- the seed-44 halt traced (`campaign-credit-s44/trace-1999-850kg`,
+  against seed 42 on seed 1001 850 kg, three draws, both lifecycles): no stall.
+  It walks with every other run through Hold (~0.62 m by 47.5 s), then after
+  release falls backwards as `task_complete` ends the episode at 49.2 s: -0.63
+  m/s, base 0.753 -> 0.715 m, right foot 0.49 -> 0.19 kN. The rerun ended at
+  0.283 m (validation 0.152 m), its fresh twin at 0.396 m (validation 0.574 m).
+  Probe `end-stability/` (600-900 kg every 50, seed 1001, 4 draws, both
+  lifecycles, `--trace`): of 233 completions across zero, control-s43,
+  `model_1180` and credit s42/s43/s44, only that draw on s44 ends faster than
+  -0.15 m/s backwards (-0.99 fresh, -0.73 recycled); every other ends at
+  -0.03 m/s or forwards. No completion criterion change.
 - 2026-11-16 -- replaced a 95% jointly-completed ratio alone. It rejected
   credit-s43 (0.947; 0.94-0.97 at every mass including 400 kg, unchanged
   end time) for shorter strides, and could not see a stall: it compares only
