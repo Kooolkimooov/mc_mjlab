@@ -23,7 +23,7 @@ use Asia/Tokyo (UTC+09:00). Raw traces and checkpoints stay outside Git.
 | S9.2 arms-waist | complete | Source `4fde1ed`; 2,000 iterations / 32,768,000 transitions; ten complete validation reports / 9,600 episode records; training exit 0 and no missing evaluations | rejected: every evaluated checkpoint has lower completion with negative paired CI and more failures | `campaign-arms-waist-s42/`; final model_1999 | Preserve negative result; continue independent coordinated variant | 2026-10-29 10:15 +09:00 |
 | S9.2n arms-waist follow-ups | skipped | No eligible interval in any of ten scheduled reports; all failure/completion gates fail | neighbour rule not triggered; no held-out/replication or combined-history branch for this rejected component | Reports 200-1999 | Other unmeasured checkpoints remain unmeasured; no claim about all saved snapshots | 2026-10-29 10:15 +09:00 |
 | S9.3 coordinated | active | Source `fe7c6a7`; completed 2,000 iterations / 32,768,000 transitions at 18:27 October 29; final checkpoint finite; validations through 1400 complete | every evaluated checkpoint has lower completion with negative paired CI and more failures; no promotion | `campaign-coordinated-s42/`; model_1999 | Validation-1600 active (352/960 records), then 1800/1999 | 2026-10-30 10:25 +09:00 |
-| S9 credit candidate | held-out measured | [Frozen candidate](#frozen-candidate): held-out against `model_1180` and zero residual with PD telemetry | held-out +0.467 [0.451, 0.482] vs `model_1180`, +0.551 [0.536, 0.565] vs zero; 2,802/2,880 completed; criteria 1, 4, 5, 6 pass, 2 except brief wrist saturation in 2 draws at 550 kg | `campaign-credit-s42/held-out-1999{,-zero}`, `figures-held-out/` | Nominal cohort (criterion 3); optional new-build rerun of validation-1999 | 2026-11-18 +09:00 |
+| S9 credit candidate | held-out and nominal measured | [Frozen candidate](#frozen-candidate): held-out and nominal against `model_1180` and zero residual with PD telemetry | held-out +0.467 [0.451, 0.482] vs `model_1180`, +0.551 [0.536, 0.565] vs zero; nominal 480/480 completed; criteria 1, 3, 4, 5, 6 pass, 2 except brief held-out wrist saturation in 2 draws at 550 kg | `campaign-credit-s42/{held-out,nominal}-1999{,-zero}`, `figures-held-out/` | Decide criterion 2, then the final verdict; optional new-build rerun of validation-1999 | 2026-11-18 +09:00 |
 | S10 identification | active | `mc_mjlab.identification` `57c92d8`: shared log, fits within synthetic tolerances (6 tests), robot-only hashed calibration gate | simulator 700 kg trace fitted on first half, held-out RMSE recorded; no robot data | `identification/zero-700-fresh.json` | Calibration procedure note; robot data external | 2026-10-26 15:55 +09:00 |
 
 ## Planned configuration checklist
@@ -1568,6 +1568,17 @@ references from 775 kg; legs 0 against up to 36%; wrists 0-11% up to 775 kg,
 then 19/27/49% against 81-99%. The only rise is wrists at 550 kg: 4 of 192
 completed episodes (2 draws), peak 1.05 of the limit, longest continuous 35 ms,
 against 0 for both references.
+
+Nominal (`--nominal`: no encoder bias, seeds 1001-1002, 8 identical repeats,
+480 conditions per arm), source `9b36203`, 10:26-13:44 in parallel:
+`nominal-1999` and `nominal-1999-zero`. Every repeat of a mass gives the same
+outcome in every arm, and the two candidate arms agree on all 480. Zero residual
+completes through 625 kg, `model_1180` through 675 kg, credit all 15 masses
+through 900 kg. All 192 cases both references complete are completed by credit
+(criterion 3). Displacement ratio 0.970 against `model_1180`, 0.960 against
+zero; no halted runs, worker or controller start failures. Credit saturates no
+joint in any group (wrist peak 0.99 of the limit); zero residual saturates the
+wrists from 675 kg and `model_1180` from 700 kg.
 
 **Re-measure if:** the candidate's task, checkpoint or controller provenance
 changes. Held-out results do not reopen selection.
