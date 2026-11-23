@@ -77,6 +77,8 @@ uv run play  Mc-Mjlab-Residual-Balance-Logisticcontroller-Ismpc-Hrp5P-Position \
 # can run beside a training job.
 uv run python scripts/compare_to_baseline.py --checkpoint <model.pt>
 uv run python scripts/probe_residual_authority.py --level 1.0
+# Disk: keep each run's top-5 checkpoints plus any in use; dry run unless --delete.
+uv run python scripts/prune_checkpoints.py
 # The DCM objective's own gate: standing must not outscore walking (~1 min/regime).
 uv run python scripts/validate_dcm_objective.py
 # Regenerate docs/architecture/ from the source; --check fails on drift.

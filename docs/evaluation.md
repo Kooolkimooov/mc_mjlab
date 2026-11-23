@@ -243,6 +243,46 @@ the argmin, and compare that checkpoint plus one much later. Two reads bracket t
 trajectory — a single one cannot distinguish "still improving" from "peaked and
 decaying", and those call for opposite decisions about run length.
 
+## prune_checkpoints.py
+
+Reclaims disk by deleting all but each training run's best checkpoints:
+
+```sh
+uv run python scripts/prune_checkpoints.py                 # dry run: prints the plan
+uv run python scripts/prune_checkpoints.py --delete
+uv run python scripts/prune_checkpoints.py --metric Episode_Metrics/zmp_error --minimize --window 60
+```
+
+A run is every directory holding `model_<N>.pt`. It keeps the `--keep` (5) best
+by `--metric` averaged over the `--window` iterations ending at the save, and
+also, whatever their rank: the last checkpoint (resume), any whose path a log,
+report, status file, doc or script names (`ref`; matched on run directory and
+file name, so a run moved out of `logs/` keeps it), any a `docs/`/README line
+names beside the run's directory or label (`doc`), and any with an evaluation
+directory such as `validation-1999` or `held-out-1999-zero` in the campaign
+above it (`eval`). Each kept iteration prints its reasons; ties in the metric
+go to the later iteration, so a rerun deletes nothing new. A run whose event
+files lack `--metric` prints a `WARNING` and is ranked by `Train/mean_reward`
+(maximized) instead. Runs with no more than `--keep` checkpoints, neither
+metric, or a file written within `--min-age-hours` (still training) are left
+alone. Only `model_*.pt` files are deleted; evaluation traces (`.jsonl`, `.bin`)
+are untouched, and the reference scan skips `.jsonl` because it holds no
+checkpoint paths. `--root` may point outside the repo (an archive of old runs);
+the repo's `logs/` and `docs/` are always scanned for references.
+
+The default metric is `Train/mean_reward`, which rises with episode length
+([Why the training curves cannot answer it](#why-the-training-curves-cannot-answer-it)),
+so its top 5 is a disk heuristic, not a selection: rank by the task metric the
+run is judged on when it logs one, as
+[Never score the last checkpoint](#never-score-the-last-checkpoint) does.
+
+**Current:** on 2026-11-23, `logs/` held 45 GB, 23.3 GB of it 1960 checkpoints;
+the default plan would have deleted 20.57 GB across 25 runs. It was pruned with
+`--metric Episode_Metrics/safe_completion --window 60` (four runs without it fell
+back) to 231 checkpoints and 26 GB. The same day, `~/Documents/old_runs` (25 GB,
+95 residual-balance runs) planned 17.48 GB under `--metric
+Episode_Metrics/zmp_error --minimize --window 60`, 50 of them falling back.
+
 ## qualify_checkpoints.py
 
 The promotion path scores **every saved validation checkpoint**, supplied as
