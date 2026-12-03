@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import time
@@ -58,6 +59,16 @@ def main() -> None:
   )
   parser.add_argument("--eval-workers", type=int, default=4)
   parser.add_argument("--eval-batch-size", type=int, default=32)
+  parser.add_argument(
+    "--resume",
+    action="store_true",
+    help="continue the seed's stopped run from its newest checkpoint",
+  )
+  parser.add_argument(
+    "--attach",
+    action="store_true",
+    help="validate for the seed's running trainer after its coordinator stopped",
+  )
   args = parser.parse_args()
 
   if args.eval_workers < 1 or args.eval_batch_size < 1:
@@ -79,7 +90,12 @@ def main() -> None:
   if reference is not None and not reference["present"]:
     parser.error("reference checkpoint is missing")
   outputs = [Path(args.output.format(seed=seed)).resolve() for seed in args.seed]
-  if any(output.exists() for output in outputs):
+  existing = args.resume or args.attach
+  if args.resume and args.attach:
+    parser.error("--resume restarts a stopped trainer, --attach follows a running one")
+  if existing and not (len(outputs) == 1 and (outputs[0] / "status.json").is_file()):
+    parser.error("--resume and --attach continue one seed's existing campaign")
+  if not existing and any(output.exists() for output in outputs):
     parser.error("output directory already exists")
 
   session = training_session(Path.cwd())
@@ -94,7 +110,12 @@ def main() -> None:
       print(f"[study] source changed since launch; seed {seed} not started", flush=True)
       return
     run = argparse.Namespace(**{**vars(args), "seed": seed, "output": output})
-    run_seed(run, session, reference)
+    if args.attach:
+      attach_seed(run)
+    elif args.resume:
+      resume_seed(run, session)
+    else:
+      run_seed(run, session, reference)
 
 
 def uncommitted() -> set[str]:
@@ -156,7 +177,112 @@ def run_seed(args: argparse.Namespace, session: str, reference: dict | None) -> 
     "label": label,
   }
   save_status(args.output, state)
+  train_and_validate(command, args, session, state)
 
+
+def attach_seed(args: argparse.Namespace) -> None:
+  """Validate for a seed's running trainer; it never starts or stops training."""
+  state, trainer = seed_state(args)
+  if not trainer.running():
+    raise SystemExit(f"{args.output} is not training; --resume restarts it")
+  abandoned = drop_unfinished_validations(args.output, state)
+  state.setdefault("attachments", []).append(
+    {
+      "started_at": datetime.now().astimezone().isoformat(),
+      "source": revision(Path.cwd()),
+      "abandoned_evaluations": abandoned,
+    }
+  )
+  print(f"[study] following the trainer in tmux {trainer.window}", flush=True)
+  save_status(args.output, state)
+  follow(trainer, args, state)
+
+
+def resume_seed(args: argparse.Namespace, session: str) -> None:
+  """Continue a seed's stopped run from its newest checkpoint, in a new run folder."""
+  state, trainer = seed_state(args)
+  if trainer.running():
+    raise SystemExit(f"{args.output} is still training; --attach follows it")
+  abandoned = drop_unfinished_validations(args.output, state)
+  resumes = state.setdefault("resumes", [])
+
+  run, checkpoint, start = newest_checkpoint(training_runs(args.output, state["task"]))
+  command = list(state["command"])
+  # rsl_rl counts on from the loaded iteration, so the run still ends at the budget.
+  command[command.index("--agent.max-iterations") + 1] = str(
+    state["budget"]["iterations"] - start
+  )
+  command += ["--agent.resume", "True"]
+  command += ["--agent.load-run", re.escape(run.name)]
+  command += ["--agent.load-checkpoint", re.escape(checkpoint.name)]
+
+  resumes.append(
+    {
+      "started_at": datetime.now().astimezone().isoformat(),
+      "source": revision(Path.cwd()),
+      "checkpoint": file_identity(checkpoint),
+      "command": command,
+      "abandoned_evaluations": abandoned,
+    }
+  )
+  print(f"[study] resuming from {checkpoint}", flush=True)
+  save_status(args.output, state)
+  train_and_validate(command, args, session, state)
+
+
+def seed_state(args: argparse.Namespace) -> tuple[dict, PaneProcess]:
+  """A seed's recorded campaign and the trainer it last started."""
+  state = json.loads((args.output / "status.json").read_text())
+  task = VARIANTS[args.robot][args.variant]
+  if (state["task"], state["seed"]) != (task, args.seed):
+    raise SystemExit(f"{args.output} trained {state['task']} seed {state['seed']}")
+  resumes = state.get("resumes", [])
+  last = tuple(resumes[-1]["command"] if resumes else state["command"])
+  pane, window, pid = state["tmux_pane"], state["tmux_window"], state["training_pid"]
+  return state, PaneProcess(last, pane, window, pid)
+
+
+def drop_unfinished_validations(output: Path, state: dict) -> list[dict]:
+  """Queue unreported validations again, keeping each folder under a new name."""
+  abandoned = [e for e in state["evaluations"] if not e["reported"]]
+  for entry in abandoned:
+    folder = Path(entry["output"])
+    if not folder.exists():
+      continue
+    # The rerun reuses a finished arm from the kept folder.
+    number = 1
+    while folder.with_name(f"{folder.name}-interrupted-{number}").exists():
+      number += 1
+    moved = folder.rename(folder.with_name(f"{folder.name}-interrupted-{number}"))
+    entry["output"] = str(moved)
+  state["evaluations"] = [e for e in state["evaluations"] if e["reported"]]
+  return abandoned
+
+
+def training_runs(output: Path, task: str) -> list[Path]:
+  """A seed's run folders, oldest first: one per start, as their names lead with it."""
+  return sorted(
+    path for path in (output / "training" / task).glob("*") if path.is_dir()
+  )
+
+
+def newest_checkpoint(runs: list[Path]) -> tuple[Path, Path, int]:
+  """The run, checkpoint and iteration a resume loads: the furthest trained."""
+  saved = [
+    (int(checkpoint.stem.removeprefix("model_")), order, run, checkpoint)
+    for order, run in enumerate(runs)
+    for checkpoint in run.glob("model_*.pt")
+  ]
+  if not saved:
+    raise SystemExit("no checkpoint to resume from")
+  iteration, _, run, checkpoint = max(saved)
+  return run, checkpoint, iteration
+
+
+def train_and_validate(
+  command: list[str], args: argparse.Namespace, session: str, state: dict
+) -> None:
+  """Start training in the seed's window, then validate milestones until it stops."""
   # Bare and unredirected: the window is the training log, and it outlives this script.
   trainer = launch(command, new_window(session, f"train-{state['label']}", Path.cwd()))
   print(f"[study] training in tmux {trainer.window}", flush=True)
@@ -167,7 +293,11 @@ def run_seed(args: argparse.Namespace, session: str, reference: dict | None) -> 
     status="training",
   )
   save_status(args.output, state)
+  follow(trainer, args, state)
 
+
+def follow(trainer: PaneProcess, args: argparse.Namespace, state: dict) -> None:
+  """Validate milestones until training stops, recording its state either way."""
   try:
     monitor(trainer, args, state)
   finally:
@@ -178,20 +308,18 @@ def run_seed(args: argparse.Namespace, session: str, reference: dict | None) -> 
 def monitor(trainer: PaneProcess, args: argparse.Namespace, state: dict) -> None:
   """Validate saved milestones serially while training proceeds independently."""
   schedule = state["evaluation_iterations"]
-  evaluated: set[int] = set()
+  evaluated = {entry["iteration"] for entry in state.get("evaluations", [])}
   while True:
     # Read before the pass, so checkpoints saved just before exit still get one.
     running = trainer.running()
-    runs = list((args.output / "training" / state["task"]).glob("*"))
-    runs = [path for path in runs if path.is_dir()]
-    if len(runs) > 1:
-      raise RuntimeError("campaign output contains more than one training run")
-    run = runs[0] if runs else None
-    if run is not None:
-      state["run_directory"] = str(run)
+    runs = training_runs(args.output, state["task"])
+    if len(runs) > 1 + len(state.get("resumes", [])):
+      raise RuntimeError("campaign output contains more training runs than starts")
+    if runs:
+      state["run_directory"] = str(runs[-1])
       for iteration in schedule:
-        checkpoint = run / f"model_{iteration}.pt"
-        if iteration in evaluated or not checkpoint.is_file():
+        checkpoint = first_saved(runs, iteration)
+        if iteration in evaluated or checkpoint is None:
           continue
         size = checkpoint.stat().st_size
         time.sleep(2)
@@ -212,6 +340,12 @@ def monitor(trainer: PaneProcess, args: argparse.Namespace, state: dict) -> None
     state["status"] = "training"
     save_status(args.output, state)
     time.sleep(10)
+
+
+def first_saved(runs: list[Path], iteration: int) -> Path | None:
+  """That iteration's checkpoint from the run that trained it, not one resumed past it."""
+  saved = (run / f"model_{iteration}.pt" for run in runs)
+  return next((checkpoint for checkpoint in saved if checkpoint.is_file()), None)
 
 
 def evaluate(
@@ -275,13 +409,22 @@ def evaluate(
   if entry["reported"]:
     summary = json.loads(report.read_text())
     entry["report"] = file_identity(report)
+    entry["verdict"] = summary["verdict"]
     entry["complete_matched_data"] = summary["complete_matched_data"]
     entry["full_range_standardized"] = summary["full_range_standardized"]
-    gain = summary["full_range_standardized"]["completion_gain"]
-    print(f"[study] validation {iteration}: completion gain {gain:+.4f}", flush=True)
+    print(f"[study] validation {iteration}: {headline(summary)}", flush=True)
   else:
     print(f"[study] validation {iteration} left no report", flush=True)
   save_status(args.output, state)
+
+
+def headline(summary: dict) -> str:
+  """The completion gain, or why a report withholds it."""
+  standardized = summary["full_range_standardized"]
+  if standardized is not None:
+    return f"completion gain {standardized['completion_gain']:+.4f}"
+  unmeasured = len(summary["unmeasured_conditions"])
+  return f"{summary['verdict']}, {unmeasured} conditions unmeasured"
 
 
 def save_status(output: Path, state: dict) -> None:

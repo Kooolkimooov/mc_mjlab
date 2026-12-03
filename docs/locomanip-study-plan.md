@@ -1557,6 +1557,40 @@ rather than its own. `--fresh-reference`, `--trace`, `--reverse` and
   milestone, so `validation-200` measures the reference and later milestones
   reuse it.
 
+## resume_seed
+
+**Current:** `run_locomanip_study.py --resume`, with the seed's original
+`--robot`/`--variant`/`--seed`/`--output`, continues a stopped seed in place; it refuses
+while the last trainer still runs. `--attach`, with the same arguments, is for
+when only the coordinator stopped: it follows that live trainer and never starts
+or stops training (`attachments`). `--resume` loads the furthest checkpoint across
+the seed's run folders into a new run folder (`--agent.resume True`,
+`--agent.load-run`/`--agent.load-checkpoint` escaped to that one file), and cuts
+`--agent.max-iterations` to the budget minus that iteration: rsl_rl counts on from
+the loaded iteration and repeats it once, so the run still ends at `model_1999`.
+Each milestone validates from the first run that saved it, never a resumed
+run's re-save of its starting iteration. With either, an unfinished validation is dropped
+from `evaluations`, its folder renamed `-interrupted-<n>` and recorded under that
+start, and rerun; [find_reference](#find_reference) reuses that folder's
+reference arm if it finished. `resumes` in `status.json` records each start's
+checkpoint, source and command. A report that withholds its gain (`not_measured`)
+is logged with its verdict and unmeasured count.
+
+**History:**
+- 2026-12-03 17:51 -- `campaign-g1-credit-s42` was killed by systemd-oomd at about
+  iteration 823 (`model_820` at 17:49): its tmux scope held 28.6 GB, validation-200
+  11.6 GB with the evaluator grown from 4.3 to 8.3 GB RSS over its batches, and
+  swap was 6 of 7 GB full. `--resume` was added and the seed resumed from
+  `model_820`.
+- 2026-12-03 -- that first run had already collapsed: mean `task_complete` per 100
+  iterations 0.99 (500-599), 0.91 (600-699), 0.404 (700-799), 0.615 (800-822),
+  `fell_over` 0.63 over 700-799, no controller or worker failures; value loss rose
+  from 0.0017 at 540 to 1.43 at 720, the learning rate held at 1.32e-4 from 600.
+  The resume restored that rate from the optimizer state and the adaptive rule
+  raised it to 2.96e-4 within two updates (low KL); `task_complete` was 0.33 at 840,
+  0.88 at 860 and 1.0 from 920, value loss 0.004. Milestones 600 and 800 come
+  from the collapse, 1000 on from the recovered run.
+
 ## credit seeds
 
 **Current:** seeds 43 and 44 of the credit variant, queued in one coordinator
