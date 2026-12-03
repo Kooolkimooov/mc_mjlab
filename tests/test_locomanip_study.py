@@ -25,10 +25,15 @@ from mc_mjlab.tasks.locomanip.locomanip_residual_env_cfg import (
 )
 from mc_mjlab.tasks.locomanip.mdp.accessors import ACTION_NAME
 from mc_mjlab.tasks.locomanip.mdp.events import mass_alpha_range
-from mc_mjlab.tasks.locomanip.profiles import HRP5P, PROFILES
-from mc_mjlab.tasks.locomanip_study import CONTROL_TASK_ID, TASK_IDS
+from mc_mjlab.tasks.locomanip.profiles import G1, HRP5P, PROFILES
+from mc_mjlab.tasks.locomanip_study import (
+  CONTROL_TASK_ID,
+  G1_CREDIT_TASK_ID,
+  TASK_IDS,
+)
 from mc_mjlab.tasks.locomanip_study.config import (
   CREDIT,
+  G1_CREDIT,
   INSTANTANEOUS_TERMS,
   STUDY_GROUPS,
 )
@@ -148,6 +153,23 @@ def test_credit_variant_changes_only_payload_discount_and_exploration() -> None:
   assert replace(agent.algorithm, gamma=base.algorithm.gamma) == base.algorithm
   assert agent.critic == base.critic
   assert agent.num_steps_per_env == base.num_steps_per_env
+
+
+def test_g1_credit_is_the_credit_bundle_on_the_g1_control() -> None:
+  control = locomanip_residual_env_cfg(G1, apply_scale_gains=False)
+  variant = load_env_cfg(G1_CREDIT_TASK_ID)
+  assert variant.actions == control.actions and variant.rewards == control.rewards
+  assert variant.observations == control.observations
+  assert variant.episode_length_s == G1.episode_length_s
+  assert G1_CREDIT.cart_mass_range_kg is not None
+  assert variant.events["cart_payload"].params["alpha_range"] == mass_alpha_range(
+    G1_CREDIT.cart_mass_range_kg, cart_nominal_mass_kg()
+  )
+  assert replace(G1_CREDIT, cart_mass_range_kg=CREDIT.cart_mass_range_kg) == CREDIT
+
+  agent, hrp5p = _agent(G1_CREDIT_TASK_ID), _agent(TASK_IDS[CREDIT.suffix])
+  assert agent.experiment_name == G1_CREDIT_TASK_ID
+  assert replace(agent, experiment_name=hrp5p.experiment_name) == hrp5p
 
 
 def test_other_variants_keep_the_shared_ppo_settings() -> None:

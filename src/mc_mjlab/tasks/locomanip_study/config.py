@@ -19,7 +19,7 @@ from mc_mjlab.tasks.locomanip.locomanip_residual_env_cfg import (
 )
 from mc_mjlab.tasks.locomanip.mdp.accessors import ACTION_NAME
 from mc_mjlab.tasks.locomanip.mdp.events import mass_alpha_range
-from mc_mjlab.tasks.locomanip.profiles import HRP5P
+from mc_mjlab.tasks.locomanip.profiles import HRP5P, LocomanipProfile
 
 if TYPE_CHECKING:
   from mjlab.envs import ManagerBasedRlEnvCfg
@@ -65,10 +65,17 @@ CREDIT = StudySpec(
 )
 SPECS = (CONTROL, ARMS_WAIST, COORDINATED, HISTORY_10, HISTORY_20, CREDIT)
 
+#: G1's credit band: HRP5P's scaled by the edges' ratio, 22.3 / 650 kg.
+G1_CREDIT_MASS_RANGE_KG = (19.0, 27.5)
+# The credit bundle on G1, nothing else changed. docs/locomanip-study-plan.md#g1_credit
+G1_CREDIT = replace(CREDIT, cart_mass_range_kg=G1_CREDIT_MASS_RANGE_KG)
 
-def study_cfg(spec: StudySpec, play: bool = False) -> ManagerBasedRlEnvCfg:
+
+def study_cfg(
+  spec: StudySpec, play: bool = False, profile: LocomanipProfile = HRP5P
+) -> ManagerBasedRlEnvCfg:
   """The original-scale control with only the spec's change applied."""
-  cfg = locomanip_residual_env_cfg(HRP5P, play=play, apply_scale_gains=False)
+  cfg = locomanip_residual_env_cfg(profile, play=play, apply_scale_gains=False)
   if spec.history_frames:
     _apply_history(cfg, spec.history_frames)
   if spec.groups:

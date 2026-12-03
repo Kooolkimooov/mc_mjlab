@@ -1475,6 +1475,26 @@ which replaces every expectation above with a measurement.
   `residual_magnitude` was left out: `model_1660` already measured it as worse
   ([POSITION_REQUEST_WEIGHT](locomanip.md#position_request_weight)).
 
+## G1_CREDIT
+
+**Current:** `G1_CREDIT` in `locomanip_study/config.py` is `CREDIT` on the G1
+profile with only its payload band changed, `G1_CREDIT_MASS_RANGE_KG =
+(19.0, 27.5)`: HRP5P's 550-800 kg scaled by the ratio of the zero-residual 50%
+edges, 22.3 / 650 kg (18.9-27.4, rounded to 0.5 kg). Gamma 0.999, fixed std
+0.15, the flat law, rewards, observations, hardware-derived residual scales and
+every other PPO setting are the HRP5P credit run's. On the measured G1 edge
+(docs/locomanip.md#g1) the band runs from full completion (20 kg) to none
+(24 kg and up), as 550-800 kg does on HRP5P's 600-700 kg transition. Its task is
+`Mc-Mjlab-Locomanip-Study-Locomanipcontroller-Lmc-G1-Credit`, registered alone:
+there is no G1 control run, so no `model_1180` analogue to validate against, and
+`run_locomanip_study.py` remains HRP5P-only.
+
+**Re-measure if:** the G1 edge moves (a controller rebuild, gait or feedforward
+change), or the variant is trained.
+
+**History:**
+- 2026-12-03 -- added; not trained.
+
 ## credit seeds
 
 **Current:** seeds 43 and 44 of the credit variant, queued in one coordinator
