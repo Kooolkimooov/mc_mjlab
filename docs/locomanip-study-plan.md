@@ -1522,7 +1522,7 @@ straight rescale, which would land between kilograms:
 
 The warm-up is the nominal zero-residual episode a recycled row must complete
 before its target one. 600 kg was the heaviest cart HRP5P always completed;
-on G1 that is 20 kg (4/4 at 20 kg, 7/8 at 21 kg). Above it a recycled row's
+on G1 that is 20 kg (4/4 at 20 kg, 7/8 and 6/8 at 21 kg on the two builds). Above it a recycled row's
 warm-up would fall and leave the row unmeasured. The cohort now writes the
 warm-up mass into every row, and `cohort.json` records all three axes;
 older files rescore with the HRP5P defaults.

@@ -228,16 +228,21 @@ G1 build, and HRP5P and G1 results from different builds are not comparable.
 
 Zero-residual completion against payload, `Lmc-G1-Position-Residual` with the
 residual zeroed, `cart_push_friction = 0.05`, `run_study_conditions` fresh rows,
-seed 1001, encoder-bias draws on, 2026-12-03, controller as installed 2026-12-02
-17:12 (`dfe534f`; `b18d036` not installed):
+seed 1001, encoder-bias draws on, 2026-12-03, on two controller builds: `dfe534f`
+(installed 2026-12-02 17:12) and `b18d036` (installed 2026-12-03 14:35, which
+bounds the feedforward command by the joint limits):
 
 | kg | 5 | 10 | 15 | 20 | 21 | 22 | 23 | 24 | 25 | 30 | 40 | 60 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| complete | 4/4 | 4/4 | 4/4 | 4/4 | 7/8 | 5/8 | 2/8 | 0/8 | 0/4 | 0/4 | 0/4 | 0/4 |
+| `dfe534f` | 4/4 | 4/4 | 4/4 | 4/4 | 7/8 | 5/8 | 2/8 | 0/8 | 0/4 | 0/4 | 0/4 | 0/4 |
+| `b18d036` | 4/4 | 4/4 | 4/4 | 4/4 | 6/8 | 4/8 | 2/8 | 0/8 | 0/4 | 0/4 | 0/4 | 0/4 |
 
-Every completion raised `Locomanip::complete` at 39.14 s, whatever the mass,
-after 2.15-2.60 m of walking. Every failure is a backward fall in Hold
-(phase 4/4) at 10.7-16.4 s, bar one at 23.0 s, as walking starts: the robot
+The 50% edge interpolates to 22.3 kg on `dfe534f` and 22.0 kg on `b18d036`, one
+completion apart at 21 and at 22 kg out of eight: within the sampling noise, so
+the bands below stand. On both builds every completion raised `Locomanip::complete`
+at 39.14 s, whatever the mass, after 2.15-2.60 m of walking, and every failure is
+a backward fall in Hold (phase 4/4), at 10.7-16.4 s on `dfe534f` bar one at 23.0 s
+and at 10.7-18.9 s on `b18d036` bar one at 31.0 s, as walking starts: the robot
 walks into a cart it cannot move. mc_mujoco puts the same edge at
 21.00-21.25 kg (LocomanipController README, `b18d036`).
 
@@ -248,12 +253,12 @@ ratio of the two 50% edges, 22.3 kg against HRP5P's ~650 kg (completes to
 to 0.5 kg. `episode_length_s = 41.14` is the 39.14 s completion plus HRP5P's
 2 s margin (#EPISODE_LENGTH_S).
 
-**Re-measure if:** the controller is rebuilt (`b18d036` clamps the feedforward
-command to the joint limits), the G1 gait or `TorqueFeedforward` settings change,
-or `cart_push_friction` moves.
+**Re-measure if:** the controller is rebuilt past `b18d036`, the G1 gait or
+`TorqueFeedforward` settings change, or `cart_push_friction` moves.
 
 **History:**
-- 2026-12-03 -- added with the G1 port; the sweep above set both bands.
+- 2026-12-03 -- added with the G1 port; the `dfe534f` sweep set both bands, and
+  the `b18d036` re-sweep the same day left them unchanged.
 
 ## cart_init_x
 
