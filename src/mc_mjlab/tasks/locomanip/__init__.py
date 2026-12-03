@@ -21,7 +21,7 @@ from mc_mjlab.tasks.locomanip.locomanip_residual_env_cfg import (
 )
 from mc_mjlab.tasks.locomanip.profiles import PROFILES
 from mc_mjlab.tasks.naming import get_task_name
-from mc_mjlab.tasks.registration import controller_ships_tasks
+from mc_mjlab.tasks.registration import registered_profiles
 from mc_mjlab.tasks.zero_residual.zero_residual_env_cfg import zero_residual_rl_cfg
 
 TASK_DIR = Path(__file__).resolve().parent.name
@@ -43,11 +43,13 @@ RESIDUAL_TASK_IDS: dict[str, str] = {
   for p in PROFILES
 }
 
+#: MainRobot to its hand-force feedback id, for the robots with real force sensors.
 FEEDBACK_TASK_IDS: dict[str, str] = {
   get_main_robot_name(p.mc_rtc_yaml): get_task_name(
     TASK_DIR, p.mc_rtc_yaml, "position-feedback"
   )
   for p in PROFILES
+  if p.real_force_sensors
 }
 
 
@@ -69,10 +71,8 @@ def _refuse_to_train_the_demo() -> None:
 
 _refuse_to_train_the_demo()
 
-#: Every profile, or none when the controller shipping the cart is absent.
-REGISTERED_PROFILES = (
-  PROFILES if controller_ships_tasks(PROFILES[0].mc_rtc_yaml, TASK_DIR) else ()
-)
+#: The profiles whose controller and robot module the workspace ships.
+REGISTERED_PROFILES = registered_profiles(PROFILES, TASK_DIR)
 
 for profile in REGISTERED_PROFILES:
   robot = get_main_robot_name(profile.mc_rtc_yaml)
@@ -96,6 +96,8 @@ for profile in REGISTERED_PROFILES:
 
   register_evaluation(residual_id, LOCOMANIP_EVALUATION)
 
+  if robot not in FEEDBACK_TASK_IDS:
+    continue
   feedback_id = FEEDBACK_TASK_IDS[robot]
   register_mjlab_task(
     task_id=feedback_id,

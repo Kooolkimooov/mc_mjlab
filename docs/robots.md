@@ -176,9 +176,12 @@ Three differences from the other robots' MJCFs:
   pairs under the wrapper's names and frames, under either module. They are
   simulation-only instruments for the privileged terms that look those names up
   (`mdp.sensors.GROUND_CONTACT_SENSORS`): the locomanip ZMP rewards and metrics and
-  the critic's `measured_zmp_offset`. The actor reads none of them. Under `G1`
-  nothing feeds them to the controller: the bridge forwards only a module's
-  declared sensors. The hand sites sit on `<side>_wrist_yaw_link` at the rubber-hand offset
+  the critic's `measured_zmp_offset`. The actor reads none of them. Nothing feeds
+  them to the controller either: the bridge forwards only a module's declared
+  sensors (none under `G1`), the G1 locomanip tasks run
+  `controller_force_feedback=False`, which zero-fills the wrapper's slots as
+  mc_mujoco does, and `real_force_sensors=False` keeps the hand-force feedback task
+  off G1. The hand sites sit on `<side>_wrist_yaw_link` at the rubber-hand offset
   (0.0415, +-0.003, 0), since the MJCF merges the fixed rubber-hand link into that
   body.
 - Each foot collides through four r = 5 mm corner spheres, not one sole geom,

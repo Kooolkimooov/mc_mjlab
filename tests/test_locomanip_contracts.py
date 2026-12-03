@@ -19,16 +19,21 @@ from mc_mjlab import mdp
 from mc_mjlab.actions.mc_rtc_residual_joint_position_actions import (
   McRtcResidualJointPositionActionCfg,
 )
+from mc_mjlab.bridge.config import get_main_robot_name
 from mc_mjlab.bridge.controller_datastore import (
   CONTROL_COM,
   CONTROL_COM_VEL,
   PLANNED_ZMP,
 )
 from mc_mjlab.residuals.authority import TORQUE_FRACTION
+from mc_mjlab.tasks import registration
 from mc_mjlab.tasks.locomanip import CONTROLLER_NAME, DEMO_TASK_IDS, RESIDUAL_TASK_IDS
 from mc_mjlab.tasks.locomanip.cart import cart_nominal_mass_kg
 from mc_mjlab.tasks.locomanip.evaluation import LOCOMANIP_EVALUATION
 from mc_mjlab.tasks.locomanip.locomanip_env_cfg import locomanip_env_cfg
+from mc_mjlab.tasks.locomanip.locomanip_feedback_env_cfg import (
+  locomanip_feedback_env_cfg,
+)
 from mc_mjlab.tasks.locomanip.locomanip_residual_env_cfg import (
   CART_MASS_RANGE_KG,
   DECIMATION,
@@ -45,7 +50,7 @@ from mc_mjlab.tasks.locomanip.locomanip_residual_env_cfg import (
 from mc_mjlab.tasks.locomanip.mdp import accessors, metrics, rewards
 from mc_mjlab.tasks.locomanip.mdp import observations as locomanip_observations
 from mc_mjlab.tasks.locomanip.mdp.events import FLAT_MASS, LOG_MASS, mass_alpha_range
-from mc_mjlab.tasks.locomanip.profiles import HRP5P, PROFILES, LocomanipProfile
+from mc_mjlab.tasks.locomanip.profiles import G1, HRP5P, PROFILES, LocomanipProfile
 from mc_mjlab.utils.controller_install import (
   controller_config_paths,
   user_controller_config_paths,
@@ -68,12 +73,41 @@ def _action(cfg: ManagerBasedRlEnvCfg) -> McRtcResidualJointPositionActionCfg:
 
 def test_ids_are_distinct() -> None:
   """Verify the demo id is a prefix of the trainable one, so matching must be exact."""
-  assert set(DEMO_TASK_IDS) == set(RESIDUAL_TASK_IDS) == {"HRP5P", "JVRC1"}
+  robots = {get_main_robot_name(profile.mc_rtc_yaml) for profile in PROFILES}
+  assert set(DEMO_TASK_IDS) == set(RESIDUAL_TASK_IDS) == robots
   for robot, demo_id in DEMO_TASK_IDS.items():
     assert RESIDUAL_TASK_IDS[robot] != demo_id
     assert RESIDUAL_TASK_IDS[robot].startswith(demo_id)
+    assert "/" not in demo_id
   # Every id distinct, so a resume can cross neither control mode nor robot.
-  assert len(set(DEMO_TASK_IDS.values()) | set(RESIDUAL_TASK_IDS.values())) == 4
+  ids = set(DEMO_TASK_IDS.values()) | set(RESIDUAL_TASK_IDS.values())
+  assert len(ids) == 2 * len(PROFILES)
+
+
+@pytest.mark.parametrize("profile", PROFILES)
+def test_registered_task_takes_the_profile_payload_and_cycle(
+  profile: LocomanipProfile,
+) -> None:
+  """Verify a registered task reads its band and episode length from its profile."""
+  builders = (locomanip_residual_env_cfg, locomanip_feedback_env_cfg)
+  for build in builders if profile.real_force_sensors else builders[:1]:
+    cfg = build(profile)
+    assert cfg.episode_length_s == profile.episode_length_s
+    alpha = cfg.events["cart_payload"].params["alpha_range"]
+    assert alpha == mass_alpha_range(profile.cart_mass_range_kg, cart_nominal_mass_kg())
+
+
+def test_a_missing_robot_module_drops_only_its_profile(
+  monkeypatch: pytest.MonkeyPatch,
+) -> None:
+  """Verify a profile whose robot module is absent is skipped, not fatal."""
+  missing = get_main_robot_name(G1.mc_rtc_yaml)
+  monkeypatch.setattr(
+    registration, "robot_module_is_installed", lambda name: name != missing
+  )
+  with pytest.warns(RuntimeWarning, match=missing):
+    kept = registration.registered_profiles(PROFILES, "locomanip")
+  assert kept == tuple(p for p in PROFILES if p is not G1)
 
 
 def test_every_profile_builds() -> None:

@@ -204,6 +204,57 @@ when the same changes were committed to the checkout and the patch deleted. ROS
 behavior is retained by default: the demo sets `enableRos: false`, preventing
 node creation, subscription setup, and spinning.
 
+## g1
+
+**Current:** the `G1` profile drives MainRobot `LMC/G1` (docs/robots.md#g1)
+through the controller's `mc_mjlab-g1-setup` branch, which carries the module,
+`etc/robots/g1_29dof_rev_1_0.yaml` and the `TorqueFeedforward` walking fix that
+needs [GetPDGains](coupling.md#getpdgains). Install that YAML as
+`lib/mc_controller/LocomanipController/g1_29dof_rev_1_0.yaml` beside the other
+two. `cart_init_x = 0.75` is the branch's own `obj` placement. The profile
+registers only where `LMC/G1` is installed (`registration.robot_ships_tasks`),
+and with no measured wrench reaching the controller: `real_force_sensors=False`,
+since the module's force sensors are fake (docs/robots.md#g1), drops the
+hand-force feedback task and turns `controller_force_feedback` off in the demo too,
+which HRP5P and JVRC1 keep on (#controller_force_feedback). The demo's outcome
+does not move: one cycle with measured wrenches and one with zeros both complete
+at 39.13 s, 2.34 m walked, cart 2.98 m, within 0.2 mm of each other (2026-12-03).
+
+**That branch changes HRP5P too.** It lowers the handle in `Cart.urdf` and
+HRP5P's `objToHandTranss` from 1.0 to 0.95 m, matching `Cart.xml`, which was
+already at 0.95 m. Every HRP5P checkpoint trained before it recorded the
+`mc_mjlab-setup` configuration, so the provenance check rejects them under a
+G1 build, and HRP5P and G1 results from different builds are not comparable.
+
+Zero-residual completion against payload, `Lmc-G1-Position-Residual` with the
+residual zeroed, `cart_push_friction = 0.05`, `run_study_conditions` fresh rows,
+seed 1001, encoder-bias draws on, 2026-12-03, controller as installed 2026-12-02
+17:12 (`dfe534f`; `b18d036` not installed):
+
+| kg | 5 | 10 | 15 | 20 | 21 | 22 | 23 | 24 | 25 | 30 | 40 | 60 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| complete | 4/4 | 4/4 | 4/4 | 4/4 | 7/8 | 5/8 | 2/8 | 0/8 | 0/4 | 0/4 | 0/4 | 0/4 |
+
+Every completion raised `Locomanip::complete` at 39.14 s, whatever the mass,
+after 2.15-2.60 m of walking. Every failure is a backward fall in Hold
+(phase 4/4) at 10.7-16.4 s, bar one at 23.0 s, as walking starts: the robot
+walks into a cart it cannot move. mc_mujoco puts the same edge at
+21.00-21.25 kg (LocomanipController README, `b18d036`).
+
+`cart_mass_range_kg = (13.5, 31.0)` and the credit band
+([G1_CREDIT](locomanip-study-plan.md#g1_credit)) are HRP5P's bands scaled by the
+ratio of the two 50% edges, 22.3 kg against HRP5P's ~650 kg (completes to
+~600, none from ~700, #cart_mass_range_kg): 400-900 becomes 13.7-30.9, rounded
+to 0.5 kg. `episode_length_s = 41.14` is the 39.14 s completion plus HRP5P's
+2 s margin (#EPISODE_LENGTH_S).
+
+**Re-measure if:** the controller is rebuilt (`b18d036` clamps the feedforward
+command to the joint limits), the G1 gait or `TorqueFeedforward` settings change,
+or `cart_push_friction` moves.
+
+**History:**
+- 2026-12-03 -- added with the G1 port; the sweep above set both bands.
+
 ## cart_init_x
 
 **Current:** per robot, on `profiles.LocomanipProfile` -- `0.90` m for HRP5P and

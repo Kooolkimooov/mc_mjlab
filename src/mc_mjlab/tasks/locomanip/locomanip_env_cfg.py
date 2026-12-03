@@ -47,6 +47,8 @@ def locomanip_env_cfg(
   cfg.sim.mujoco.jacobian = "sparse"
 
   action = cast(McRtcResidualActionCfg, cfg.actions[ACTION_NAME])
+  # Fake force sensors read zero, as under mc_mujoco.
+  action.controller_force_feedback = profile.real_force_sensors
   action.controller_objects = {"obj": accessors.OBJECT_ENTITY}
   action.datastore_vectors_outputs = (
     accessors.OBJECT_REFERENCE_POSITION,

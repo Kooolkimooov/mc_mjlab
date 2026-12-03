@@ -62,7 +62,7 @@ NUM_WORKERS = 64
 
 # A 10 kg HRP5P cycle raises completion by 49.66 s; the cap adds 2 s for slower
 # ones. docs/locomanip.md#EPISODE_LENGTH_S
-EPISODE_LENGTH_S = 51.66
+EPISODE_LENGTH_S = HRP5P.episode_length_s
 
 #: Authority for a joint with no hardware entry, in radians. Every residual joint
 #: has one, so this only fills the partition. docs/locomanip.md#residual_fallback_scale
@@ -129,6 +129,8 @@ def locomanip_residual_env_cfg(
   """Build the trainable locomanip residual task, or its viewer variant."""
   cfg = make_locomanip_residual_env_cfg(
     profile=profile,
+    episode_length_s=profile.episode_length_s,
+    cart_mass_range_kg=profile.cart_mass_range_kg,
     request_weight=request_weight,
     residual_scale_gains=profile.residual_scale_gains if apply_scale_gains else None,
     console_output="single" if play else "none",

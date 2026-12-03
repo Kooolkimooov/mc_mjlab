@@ -26,6 +26,7 @@ from mc_mjlab.actions.residual_feedback_action import (
   ResidualFeedbackJointPositionAction,
   ResidualFeedbackJointPositionActionCfg,
 )
+from mc_mjlab.bridge.config import get_main_robot_name
 from mc_mjlab.bridge.sim_controller_bridge import SimControllerBridge
 from mc_mjlab.mdp.rewards import requested_action_l2, requested_action_rate_l2
 from mc_mjlab.rl.effective_training_manifest import (
@@ -35,6 +36,7 @@ from mc_mjlab.rl.effective_training_manifest import (
 from mc_mjlab.tasks.evaluation import evaluation_for
 from mc_mjlab.tasks.locomanip import FEEDBACK_TASK_IDS, RESIDUAL_TASK_IDS
 from mc_mjlab.tasks.locomanip.evaluation import LOCOMANIP_EVALUATION
+from mc_mjlab.tasks.locomanip.locomanip_env_cfg import locomanip_env_cfg
 from mc_mjlab.tasks.locomanip.locomanip_feedback_env_cfg import (
   HAND_FORCE_SENSORS,
   make_locomanip_feedback_env_cfg,
@@ -43,7 +45,7 @@ from mc_mjlab.tasks.locomanip.locomanip_residual_env_cfg import (
   make_locomanip_residual_env_cfg,
 )
 from mc_mjlab.tasks.locomanip.mdp import accessors, feedback
-from mc_mjlab.tasks.locomanip.profiles import HRP5P, PROFILES
+from mc_mjlab.tasks.locomanip.profiles import G1, HRP5P, PROFILES, LocomanipProfile
 
 native = cast(Any, native_typed)
 
@@ -248,9 +250,11 @@ def test_missing_sensors_fail_before_workers(
 
 @requires_controller(HRP5P.mc_rtc_yaml)
 def test_task_registration_and_environment_parity() -> None:
-  assert set(FEEDBACK_TASK_IDS) == set(RESIDUAL_TASK_IDS) == {"HRP5P", "JVRC1"}
+  sensing = [profile for profile in PROFILES if profile.real_force_sensors]
+  robots = {get_main_robot_name(profile.mc_rtc_yaml) for profile in sensing}
+  assert set(FEEDBACK_TASK_IDS) == robots < set(RESIDUAL_TASK_IDS)
   assert not set(FEEDBACK_TASK_IDS.values()) & set(RESIDUAL_TASK_IDS.values())
-  for profile in PROFILES:
+  for profile in sensing:
     old = make_locomanip_residual_env_cfg(profile=profile)
     new = make_locomanip_feedback_env_cfg(profile=profile)
     assert canonicalize(new.actions[accessors.ACTION_NAME])["controller_force_feedback"]
@@ -274,6 +278,21 @@ def test_task_registration_and_environment_parity() -> None:
     )
     assert action_cfg.num_workers is None
     assert not play.observations["actor"].enable_corruption
+
+
+def test_fake_force_sensors_get_no_feedback_task() -> None:
+  assert not G1.real_force_sensors
+  with pytest.raises(ValueError, match="fake"):
+    make_locomanip_feedback_env_cfg(profile=G1)
+
+
+@pytest.mark.parametrize("profile", PROFILES)
+def test_only_real_force_sensors_reach_the_demo_controller(
+  profile: LocomanipProfile,
+) -> None:
+  (action,) = locomanip_env_cfg(profile).actions.values()
+  feedback = canonicalize(action)["controller_force_feedback"]
+  assert feedback == profile.real_force_sensors
 
 
 def test_feedback_scale_and_sensor_order_are_checkpoint_interfaces() -> None:

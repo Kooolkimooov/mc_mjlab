@@ -18,7 +18,7 @@ from mc_mjlab.tasks.locomanip_motion.locomanip_motion_ppo_cfg import (
   locomanip_motion_ppo_cfg,
 )
 from mc_mjlab.tasks.naming import get_task_name
-from mc_mjlab.tasks.registration import controller_ships_tasks
+from mc_mjlab.tasks.registration import registered_profiles
 
 TASK_DIR = Path(__file__).resolve().parent.name
 
@@ -27,10 +27,8 @@ TASK_IDS = {
   for profile in PROFILES
 }
 
-#: Every profile, or none when the controller they share is absent.
-REGISTERED_PROFILES = (
-  PROFILES if controller_ships_tasks(PROFILES[0].mc_rtc_yaml, TASK_DIR) else ()
-)
+#: The profiles whose controller and robot module the workspace ships.
+REGISTERED_PROFILES = registered_profiles(PROFILES, TASK_DIR)
 
 for profile in REGISTERED_PROFILES:
   task_id = TASK_IDS[get_main_robot_name(profile.mc_rtc_yaml)]

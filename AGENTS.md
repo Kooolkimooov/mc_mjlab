@@ -304,10 +304,12 @@ From mjlab down to mc_rtc:
   sub-*packages* are walked, so a task added as a bare module never registers;
   and `register_mjlab_task` takes built cfgs, so `import mjlab` now builds this
   repo's env cfgs — without a sourced mc_rtc workspace mjlab's loader reports
-  that as a `[WARN]` plus traceback rather than failing. Twenty-seven ids register,
-  and they are all of them (six residual-balance, two zero-residual, six locomanip --
-  a demo, position residual and hand-force feedback for each of HRP5P/JVRC1 --
-  two joint residual motion tasks, two braking tasks, one each for residual_mpc and
+  that as a `[WARN]` plus traceback rather than failing. Thirty-one ids register
+  where the workspace ships `LMC/G1` (its four drop otherwise),
+  and they are all of them (six residual-balance, two zero-residual, eight locomanip --
+  a demo and position residual for each of HRP5P/JVRC1/G1, and hand-force feedback
+  for HRP5P/JVRC1, since G1's force sensors are fake --
+  three joint residual motion tasks, three braking tasks, one each for residual_mpc and
   residual_feedback, one HRP5P locomanip safety task, and six HRP5P
   `locomanip_study` variants: control, arms-waist, coordinated, history-10,
   history-20 and credit):

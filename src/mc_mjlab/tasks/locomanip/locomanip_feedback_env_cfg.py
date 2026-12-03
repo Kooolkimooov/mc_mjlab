@@ -32,6 +32,8 @@ def locomanip_feedback_env_cfg(
   """Build a registered hand-force feedback task or its viewer variant."""
   cfg = make_locomanip_feedback_env_cfg(
     profile=profile,
+    episode_length_s=profile.episode_length_s,
+    cart_mass_range_kg=profile.cart_mass_range_kg,
     console_output="single" if play else "none",
     print_residual_every=PLAY_PRINT_RESIDUAL_EVERY if play else 0,
   )
@@ -53,6 +55,12 @@ def make_locomanip_feedback_env_cfg(
   print_residual_every: int = 0,
 ) -> ManagerBasedRlEnvCfg:
   """Replace only the residual interface and add feedback diagnostics."""
+  if not profile.real_force_sensors:
+    raise ValueError(
+      f"{profile.mc_rtc_yaml.name}: the robot's force sensors are fake, so there "
+      "is no measured wrench to feed back"
+    )
+
   cfg = make_locomanip_residual_env_cfg(
     profile=profile,
     num_envs=num_envs,

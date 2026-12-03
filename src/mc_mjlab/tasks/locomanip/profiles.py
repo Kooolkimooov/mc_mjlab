@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from mc_mjlab import MC_RTC_CONFIG_PATH
+from mc_mjlab.tasks.locomanip.mdp.events import CART_MASS_RANGE_KG
 
 
 @dataclass(frozen=True)
@@ -22,8 +23,17 @@ class LocomanipProfile:
   hand_bodies: dict[str, str]
   """Side to the MuJoCo body whose subtree grasps -- not an mc_rtc frame name."""
 
+  cart_mass_range_kg: tuple[float, float] = CART_MASS_RANGE_KG
+  """The payload band, straddling this robot's zero-residual completion edge."""
+
+  episode_length_s: float = 51.66
+  """Nominal zero-residual completion plus 2 s. docs/locomanip.md#EPISODE_LENGTH_S"""
+
   residual_scale_gains: Mapping[str, float] = field(default_factory=dict)
   """Joint regex to a multiplier on the position task's hardware residual scale."""
+
+  real_force_sensors: bool = True
+  """False where the module's force sensors are fake; none is fed a wrench."""
 
 
 HRP5P = LocomanipProfile(
@@ -41,5 +51,17 @@ JVRC1 = LocomanipProfile(
   hand_bodies={"left": "L_WRIST_Y_S", "right": "R_WRIST_Y_S"},
 )
 
+G1 = LocomanipProfile(
+  mc_rtc_yaml=MC_RTC_CONFIG_PATH / "mc_rtc_g1_locomanip.yaml",
+  # The controller's own G1 placement: the bar 0.37 m ahead of the feet.
+  cart_init_x=0.75,
+  # The rubber hand is a geom of the wrist-yaw body, not a body of its own.
+  hand_bodies={"left": "left_wrist_yaw_link", "right": "right_wrist_yaw_link"},
+  # HRP5P's band scaled by the edges' ratio, 22.3 / 650 kg. docs/locomanip.md#g1
+  cart_mass_range_kg=(13.5, 31.0),
+  episode_length_s=41.14,
+  real_force_sensors=False,
+)
+
 #: Every robot the task registers, in registration order.
-PROFILES: tuple[LocomanipProfile, ...] = (HRP5P, JVRC1)
+PROFILES: tuple[LocomanipProfile, ...] = (HRP5P, JVRC1, G1)

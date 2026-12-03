@@ -1,0 +1,6 @@
+MainRobot: LMC/G1
+Enabled: LocomanipController
+Timestep: 0.002
+GUIServer:
+  Enable: false
+Log: false
