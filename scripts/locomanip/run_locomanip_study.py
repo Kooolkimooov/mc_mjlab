@@ -25,18 +25,27 @@ from evaluation.tmux_launch import (
   training_session,
 )
 
-from mc_mjlab.tasks.locomanip_study import CONTROL_TASK_ID, TASK_IDS
+from mc_mjlab.tasks.locomanip_study import CONTROL_TASK_ID, G1_CREDIT_TASK_ID, TASK_IDS
+from mc_mjlab.tasks.locomanip_study.config import G1_CREDIT
 
 EVALUATION_ITERATIONS = (*range(200, 2000, 200), 1999)
 FINAL_ITERATION = EVALUATION_ITERATIONS[-1]
+
+#: Study robot to its trainable variants, the first being the default.
+VARIANTS = {"HRP5P": TASK_IDS, "G1": {G1_CREDIT.suffix: G1_CREDIT_TASK_ID}}
+#: Robots validated against a control checkpoint; the rest against zero residual.
+REFERENCE_TASKS = {"HRP5P": CONTROL_TASK_ID}
 
 
 def main() -> None:
   """Coordinate from the training window; every run gets a named window."""
   parser = argparse.ArgumentParser(description=__doc__)
-  parser.add_argument("--variant", choices=tuple(TASK_IDS), default="control")
+  parser.add_argument("--robot", choices=tuple(VARIANTS), default="HRP5P")
+  parser.add_argument(
+    "--variant", choices=sorted({v for ids in VARIANTS.values() for v in ids})
+  )
   parser.add_argument("--seed", type=int, nargs="+", choices=(42, 43, 44), default=[42])
-  parser.add_argument("--reference", type=Path, required=True)
+  parser.add_argument("--reference", type=Path, help="control checkpoint, HRP5P only")
   parser.add_argument(
     "--output", required=True, help="campaign directory; {seed} names one per seed"
   )
@@ -53,6 +62,11 @@ def main() -> None:
 
   if args.eval_workers < 1 or args.eval_batch_size < 1:
     parser.error("positive evaluation worker and batch counts required")
+  args.variant = args.variant or next(iter(VARIANTS[args.robot]))
+  if args.variant not in VARIANTS[args.robot]:
+    parser.error(f"{args.robot} has variants {', '.join(VARIANTS[args.robot])}")
+  if (args.robot in REFERENCE_TASKS) != (args.reference is not None):
+    parser.error("--reference is required for HRP5P and has no G1 counterpart")
   if len(set(args.seed)) != len(args.seed):
     parser.error("name each seed once")
   if len(args.seed) > 1 and "{seed}" not in args.output:
@@ -61,8 +75,8 @@ def main() -> None:
     parser.error(f"--validate-at must include {FINAL_ITERATION}: it ends a run")
   if uncommitted():
     parser.error("commit source/configuration changes before launching training")
-  reference = file_identity(args.reference)
-  if not reference["present"]:
+  reference = file_identity(args.reference) if args.reference else None
+  if reference is not None and not reference["present"]:
     parser.error("reference checkpoint is missing")
   outputs = [Path(args.output.format(seed=seed)).resolve() for seed in args.seed]
   if any(output.exists() for output in outputs):
@@ -97,10 +111,12 @@ def relay_into_training_window(session: str) -> None:
   print(f"coordinator sent to tmux {coordinator.window}; attach with `training`")
 
 
-def run_seed(args: argparse.Namespace, session: str, reference: dict) -> None:
+def run_seed(args: argparse.Namespace, session: str, reference: dict | None) -> None:
   """Train one seed in its own window and validate its scheduled checkpoints."""
   args.output.mkdir(parents=True)
-  task = TASK_IDS[args.variant]
+  task = VARIANTS[args.robot][args.variant]
+  prefix = "" if args.robot == "HRP5P" else f"{args.robot.lower()}-"
+  label = f"{prefix}{args.variant}-s{args.seed}"
   command = [
     "uv",
     "run",
@@ -110,7 +126,7 @@ def run_seed(args: argparse.Namespace, session: str, reference: dict) -> None:
     "--log-root",
     str(args.output / "training"),
     "--agent.run-name",
-    f"study-{args.variant}-s{args.seed}",
+    f"study-{label}",
     "--agent.seed",
     str(args.seed),
     "--agent.logger",
@@ -128,6 +144,7 @@ def run_seed(args: argparse.Namespace, session: str, reference: dict) -> None:
     "source": revision(Path.cwd()),
     "mjlab": revision(Path(mjlab.__file__).resolve().parents[2]),
     "command": command,
+    "robot": args.robot,
     "reference": reference,
     "seed": args.seed,
     "task": task,
@@ -136,7 +153,7 @@ def run_seed(args: argparse.Namespace, session: str, reference: dict) -> None:
     "evaluations": [],
     "status": "starting",
     "tmux_session": session,
-    "label": f"{args.variant}-s{args.seed}",
+    "label": label,
   }
   save_status(args.output, state)
 
@@ -202,20 +219,23 @@ def evaluate(
 ) -> None:
   """Record checkpoint identities and compare on the fixed validation cohort."""
   output = args.output / f"validation-{iteration}"
+  # Without a control checkpoint the reference arm is the candidate task at zero.
+  reference = REFERENCE_TASKS.get(args.robot)
   command = [
     "uv",
     "run",
     "--no-sync",
     "python",
     "scripts/locomanip/evaluate_locomanip_study.py",
+    "--robot",
+    args.robot,
     "--candidate-task",
     state["task"],
     "--candidate-checkpoint",
     str(checkpoint),
     "--reference-task",
-    CONTROL_TASK_ID,
-    "--reference-checkpoint",
-    str(args.reference.resolve()),
+    reference or state["task"],
+    *(["--reference-checkpoint", str(args.reference.resolve())] if reference else []),
     "--batch-size",
     str(args.eval_batch_size),
     "--workers",

@@ -8,7 +8,7 @@ from typing import Any, TypeGuard
 
 import numpy as np
 
-from evaluation.study_cohort import TRANSITION_GRID, StudyCohort
+from evaluation.study_cohort import StudyCohort
 
 # Stall, not stride: walking falls with mass. docs/locomanip-study-plan.md#halt_floor
 HALT_FLOOR = 0.5
@@ -109,7 +109,7 @@ def summarize(rows: list[dict], cohort: StudyCohort, samples: int = 10000) -> di
     else None,
     "equal_transition_weight": _standardized(
       pairs,
-      tuple(m for m in cohort.masses if m in TRANSITION_GRID),
+      tuple(m for m in cohort.masses if m in cohort.transition_masses),
       cohort.lifecycles,
       samples,
       cohort.nominal,

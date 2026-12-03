@@ -1485,15 +1485,52 @@ edges, 22.3 / 650 kg (18.9-27.4, rounded to 0.5 kg). Gamma 0.999, fixed std
 every other PPO setting are the HRP5P credit run's. On the measured G1 edge
 (docs/locomanip.md#g1) the band runs from full completion (20 kg) to none
 (24 kg and up), as 550-800 kg does on HRP5P's 600-700 kg transition. Its task is
-`Mc-Mjlab-Locomanip-Study-Locomanipcontroller-Lmc-G1-Credit`, registered alone:
-there is no G1 control run, so no `model_1180` analogue to validate against, and
-`run_locomanip_study.py` remains HRP5P-only.
+`Mc-Mjlab-Locomanip-Study-Locomanipcontroller-Lmc-G1-Credit`, registered alone.
+
+The coordinator runs it with `--robot G1`, which defaults the variant to
+`credit` and refuses `--reference`: there is no G1 control run, so no
+`model_1180` analogue, and every milestone validates against zero residual on
+the credit task itself (`--reference-task` the candidate's, no checkpoint), over
+[G1_MASS_GRID](#g1_mass_grid). Labels gain a `g1-` prefix
+(`train-g1-credit-s42`, run name `study-g1-credit-s42`):
+
+```sh
+uv run --no-sync python scripts/locomanip/run_locomanip_study.py --robot G1 --seed 42 --output logs/locomanip-study/campaign-g1-credit-s42
+```
 
 **Re-measure if:** the G1 edge moves (a controller rebuild, gait or feedforward
 change), or the variant is trained.
 
 **History:**
-- 2026-12-03 -- added; not trained.
+- 2026-12-03 -- added; not trained. Same day: `run_locomanip_study.py --robot G1`.
+
+## G1_MASS_GRID
+
+**Current:** `--robot G1` on `run_locomanip_study.py` and
+`evaluate_locomanip_study.py` swaps the cohort's three HRP5P mass axes for
+`ROBOT_GRIDS["G1"]` in `evaluation/study_cohort.py`; seeds, draws, lifecycles and
+the held-out and nominal presets are unchanged, so validation is still 480
+conditions per arm. Each axis keeps HRP5P's layout on G1's measured edge
+(docs/locomanip.md#g1, full completion to 20 kg, none from 24 kg) rather than a
+straight rescale, which would land between kilograms:
+
+| axis | HRP5P | G1 |
+| --- | --- | --- |
+| `masses` | 4 at 50 kg below 600, 9 at 25 kg over 600-800, 850, 900 | 14, 15.5, 17, 18.5; 20-28 at 1 kg; 29.5, 31 |
+| `transition_masses` | 600-800 at 25 kg | 20-28 at 1 kg |
+| `warmup_mass_kg` | 600 | 20 |
+
+The warm-up is the nominal zero-residual episode a recycled row must complete
+before its target one. 600 kg was the heaviest cart HRP5P always completed;
+on G1 that is 20 kg (4/4 at 20 kg, 7/8 at 21 kg). Above it a recycled row's
+warm-up would fall and leave the row unmeasured. The cohort now writes the
+warm-up mass into every row, and `cohort.json` records all three axes;
+older files rescore with the HRP5P defaults.
+
+**Re-measure if:** the G1 edge moves, which shifts all three axes with it.
+
+**History:**
+- 2026-12-03 -- added with the G1 coordinator mode.
 
 ## credit seeds
 

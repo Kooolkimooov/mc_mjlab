@@ -10,7 +10,7 @@ from pathlib import Path
 import _scripts_path  # noqa: F401
 import mjlab  # noqa: F401
 from evaluation.identity import file_identity, revision
-from evaluation.study_cohort import StudyCohort
+from evaluation.study_cohort import ROBOT_GRIDS, StudyCohort
 from evaluation.study_io import write_json
 from evaluation.study_rollout import run_study_conditions
 from evaluation.study_scenarios import scenarios
@@ -27,6 +27,9 @@ def main() -> None:
   parser.add_argument("--candidate-checkpoint", type=Path)
   parser.add_argument("--reference-checkpoint", type=Path)
   parser.add_argument("--cohort", type=Path, help="JSON fields of StudyCohort")
+  parser.add_argument(
+    "--robot", choices=sorted(ROBOT_GRIDS), default="HRP5P", help="preset mass axes"
+  )
   parser.add_argument("--held-out", action="store_true")
   parser.add_argument("--nominal", action="store_true")
   parser.add_argument("--output", type=Path, required=True)
@@ -51,19 +54,20 @@ def main() -> None:
   args = parser.parse_args()
   if args.batch_size < 1 or args.workers < 1:
     parser.error("positive batch size and worker count required")
-  if args.cohort and (args.held_out or args.nominal):
+  if args.cohort and (args.held_out or args.nominal or args.robot != "HRP5P"):
     parser.error("a custom cohort cannot be combined with preset modifiers")
   if args.pd_rate_trace and not args.pd_telemetry:
     parser.error("--pd-rate-trace requires --pd-telemetry")
   scenario = scenarios()[args.scenario] if args.scenario else None
   if args.cohort:
     fields = json.loads(args.cohort.read_text())
-    for key in ("masses", "seeds", "lifecycles"):
+    for key in ("masses", "seeds", "lifecycles", "transition_masses"):
       if key in fields:
         fields[key] = tuple(fields[key])
     cohort = StudyCohort(**fields)
   else:
     cohort = StudyCohort(
+      **ROBOT_GRIDS[args.robot],
       seeds=(2001, 2002, 2003) if args.held_out else (1001, 1002),
       draws=32 if args.held_out else 8,
       nominal=args.nominal,
@@ -74,6 +78,7 @@ def main() -> None:
     )
   args.output.mkdir(parents=True, exist_ok=False)
   manifest = {
+    "robot": None if args.cohort else args.robot,
     "cohort": asdict(cohort),
     "conditions": cohort.conditions(),
     "source": revision(Path(__file__).resolve().parents[2]),

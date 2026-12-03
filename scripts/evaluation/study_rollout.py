@@ -219,7 +219,8 @@ def study_inputs(
     )
   active = env._study_active.cpu().tolist()
   payload_rows = [
-    {**r, "mass_kg": r["mass_kg"] if active[i] else 600.0} for i, r in enumerate(rows)
+    {**r, "mass_kg": r["mass_kg"] if active[i] else r["warmup_mass_kg"]}
+    for i, r in enumerate(rows)
   ]
   fixed_payloads(env, env_ids, payload_rows, cart_nominal_mass_kg(), asset_cfg)
   ids = list(range(env.num_envs)) if env_ids is None else env_ids.tolist()

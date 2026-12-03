@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 import torch
 from evaluation.locomanip_inputs import assert_payload_masses, draw_encoder_bias
-from evaluation.study_cohort import StudyCohort
+from evaluation.study_cohort import ROBOT_GRIDS, StudyCohort
 from evaluation.study_repeatability import compare_sources
 from evaluation.study_statistics import (
   HALT_FLOOR,
@@ -46,6 +46,19 @@ def test_timeouts_are_measured_and_not_promoted() -> None:
   assert report["full_range_standardized"]["completion_gain_ci95"] == [0, 0]
   assert not report["promote"]
   assert report["walking_preserved"] is None
+
+
+@pytest.mark.parametrize("robot", sorted(ROBOT_GRIDS))
+def test_a_robot_grid_carries_its_transition_and_warmup(robot: str) -> None:
+  grid = ROBOT_GRIDS[robot]
+  cohort = StudyCohort(**grid, seeds=(1001,), draws=1, lifecycles=("recycled",))
+  assert {row["warmup_mass_kg"] for row in cohort.conditions()} == {
+    grid["warmup_mass_kg"]
+  }
+  report = summarize(records(cohort), cohort, samples=10)
+  transition = report["equal_transition_weight"]
+  assert transition is not None
+  assert transition["mass_count"] == len(cohort.transition_masses)
 
 
 def walking(cohort: StudyCohort) -> list[dict]:

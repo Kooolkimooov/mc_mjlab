@@ -27,8 +27,9 @@ def rescore(directory: Path) -> None:
   """Recompute one validation's report from its own episode records and cohort."""
   manifest = json.loads((directory / "cohort.json").read_text())
   fields = dict(manifest["cohort"])
-  for key in ("masses", "seeds", "lifecycles"):
-    fields[key] = tuple(fields[key])
+  for key in ("masses", "seeds", "lifecycles", "transition_masses"):
+    if key in fields:
+      fields[key] = tuple(fields[key])
   episodes = directory / "episodes.json"
   report = summarize(json.loads(episodes.read_text()), StudyCohort(**fields))
 

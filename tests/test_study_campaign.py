@@ -155,8 +155,75 @@ def test_a_validation_that_cannot_start_is_recorded_not_raised(
   monkeypatch.setattr(campaign, "launch", launch)
   state = {"task": "task", "evaluations": [], "tmux_session": "s", "label": "x-s42"}
   args = argparse.Namespace(
-    output=tmp_path, reference=checkpoint, eval_batch_size=1, eval_workers=1
+    output=tmp_path,
+    reference=checkpoint,
+    robot="HRP5P",
+    eval_batch_size=1,
+    eval_workers=1,
   )
   campaign.evaluate(checkpoint, 200, args, state)
   assert [e["reported"] for e in state["evaluations"]] == [False]
   assert launch.call_args.args[1] == "validate-x-s42-200"
+
+
+@pytest.mark.parametrize("robot", tuple(campaign.VARIANTS))
+def test_validation_uses_the_robot_grid_and_its_reference(
+  tmp_path: Path, monkeypatch: pytest.MonkeyPatch, robot: str
+) -> None:
+  checkpoint = tmp_path / "model_200.pt"
+  checkpoint.write_bytes(b"checkpoint")
+  monkeypatch.setattr(campaign, "new_window", lambda session, name, directory: name)
+  launch = Mock(side_effect=RuntimeError("no start"))
+  monkeypatch.setattr(campaign, "launch", launch)
+  state = {"task": "candidate", "evaluations": [], "tmux_session": "s", "label": "x"}
+  reference = checkpoint if robot in campaign.REFERENCE_TASKS else None
+  args = argparse.Namespace(
+    output=tmp_path,
+    reference=reference,
+    robot=robot,
+    eval_batch_size=1,
+    eval_workers=1,
+  )
+  campaign.evaluate(checkpoint, 200, args, state)
+  command = launch.call_args.args[0]
+  assert command[command.index("--robot") + 1] == robot
+  task = command[command.index("--reference-task") + 1]
+  assert task == campaign.REFERENCE_TASKS.get(robot, "candidate")
+  assert ("--reference-checkpoint" in command) == (reference is not None)
+
+
+def test_g1_queues_its_credit_variant_without_a_reference(
+  tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  started: list[argparse.Namespace] = []
+  output = str(tmp_path / "g1-credit-s{seed}")
+  argv = ["run_locomanip_study.py", "--robot", "G1", "--output", output]
+  monkeypatch.setattr(campaign.sys, "argv", argv)
+  monkeypatch.setattr(campaign, "uncommitted", set)
+  monkeypatch.setattr(campaign, "training_session", lambda directory: "s")
+  monkeypatch.setattr(campaign, "in_training_window", lambda session: True)
+  monkeypatch.setattr(campaign, "revision", lambda path: {"head": "a"})
+  monkeypatch.setattr(
+    campaign,
+    "run_seed",
+    lambda args, session, reference: started.append(args) or None,
+  )
+  campaign.main()
+  assert [(a.variant, a.reference) for a in started] == [("credit", None)]
+
+
+@pytest.mark.parametrize(
+  "argv",
+  [
+    ("--robot", "G1", "--reference", "ref.pt"),
+    ("--robot", "HRP5P"),
+    ("--robot", "G1", "--variant", "control"),
+  ],
+)
+def test_the_reference_and_variant_must_fit_the_robot(
+  tmp_path: Path, monkeypatch: pytest.MonkeyPatch, argv: tuple[str, ...]
+) -> None:
+  output = ["--output", str(tmp_path / "out")]
+  monkeypatch.setattr(campaign.sys, "argv", ["run_locomanip_study.py", *argv, *output])
+  with pytest.raises(SystemExit):
+    campaign.main()
