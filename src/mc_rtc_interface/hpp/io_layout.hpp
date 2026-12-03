@@ -165,6 +165,10 @@ struct IoLayout
         // Names carrying this prefix are provided by instance_datastore_plugin, not the controller.
         inline static const std::string plugin_prefix = "mc_mjlab::";
 
+        // The PD gains the simulation applies, in joint_order; empty registers no gains calls.
+        std::vector<double> pd_kp;
+        std::vector<double> pd_kd;
+
         void set_joint_order(std::vector<std::string> joint_order)
         {
             input.joint_order  = joint_order;

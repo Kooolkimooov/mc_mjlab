@@ -116,6 +116,7 @@ void ControllerInstance::finish_reset(IoInput input)
     controller.resetObserverPipelines();
 
     instance_datastore_plugin::register_entries(controller, m_layout);
+    instance_datastore_plugin::register_pd_gains(controller, m_layout);
 
     utils::datastore::validate<double>(controller.datastore(), m_layout.input.datastore_scalar, true);
     utils::datastore::validate<Eigen::Vector3d>(controller.datastore(), m_layout.input.datastore_vector3, true);

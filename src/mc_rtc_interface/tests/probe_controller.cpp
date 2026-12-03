@@ -4,6 +4,8 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <utility>
+#include <vector>
 #include "probe_control.hpp"
 
 struct ProbeController : mc_control::MCController
@@ -54,6 +56,23 @@ struct ProbeController : mc_control::MCController
             if (ProbeControl::instance().decoy_datastore)
                 ds.make_call("mc_mjlab::control_com", []() -> Eigen::Vector3d { return Eigen::Vector3d::Zero(); });
             ds.make_call("set_throw", [this](double value) { throw_step = value != 0.0; });
+            ds.make_call(
+                "pd_gains_checksum",
+                [this]() -> double
+                {
+                    auto      &store = datastore();
+                    const auto robot = this->robot().name() + "::";
+                    if (!store.has(robot + "GetPDGains")) return -1.0;
+                    std::vector<double> kp, kd;
+                    double              p = 0.0, d = 0.0;
+                    store.call<bool, std::vector<double> &, std::vector<double> &>(robot + "GetPDGains", kp, kd);
+                    // An rvalue name keeps DataStore::call from decaying double & to double.
+                    std::string last = this->robot().refJointOrder().back();
+                    if (!store.call<bool, const std::string &, double &, double &>(
+                            robot + "GetPDGainsByName", std::move(last), p, d))
+                        return -2.0;
+                    return kp.front() + kd.back() + p + d;
+                });
             ds.make_call("set_throw_output", [this](double value) { throw_output = value != 0.0; });
             ds.make_call(
                 "set_hang",

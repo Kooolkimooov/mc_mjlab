@@ -21,4 +21,7 @@ namespace instance_datastore_plugin
     const std::map<std::string, VectorGetter> &vector_getters();
 
     void register_entries(mc_control::MCController &controller, const IoLayout &layout);
+
+    // mc_mujoco's <robot>::GetPDGains and GetPDGainsByName, from the layout's gains.
+    void register_pd_gains(mc_control::MCController &controller, const IoLayout &layout);
 } // namespace instance_datastore_plugin

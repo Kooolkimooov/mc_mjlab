@@ -55,6 +55,8 @@ NB_MODULE(mc_rtc_interface, m)
         .def("set_joint_order", &IoLayout::set_joint_order, "joint_order"_a)
         .def_rw("input", &IoLayout::input)
         .def_rw("output", &IoLayout::output)
+        .def_rw("pd_kp", &IoLayout::pd_kp)
+        .def_rw("pd_kd", &IoLayout::pd_kd)
         .def_prop_ro("input_size", &IoLayout::input_size)
         .def_prop_ro("output_size", &IoLayout::output_size);
 

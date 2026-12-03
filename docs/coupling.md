@@ -427,6 +427,32 @@ provided by nothing, so any layout requesting them failed
 was rejected: the doubles previously patched into `ismpc_walking` are reverted
 by a workspace rebuild, and they only ever covered that one controller.
 
+## GetPDGains
+
+**Current:** every controller build gets mc_mujoco's two PD gain calls,
+`<main robot>::GetPDGains(std::vector<double> &kp, std::vector<double> &kd) -> bool`
+and `<main robot>::GetPDGainsByName(const std::string &, double &, double &) -> bool`,
+in refJointOrder. `instance_datastore_plugin::register_pd_gains` registers them
+in `finish_reset` beside the `mc_mjlab::` entries, from `IoLayout::pd_kp`/`pd_kd`,
+which the action fills from the same `PDgains_sim.dat` it applies to the
+actuators. An action without `pd_gains_path` sends none and gets no calls, and a
+controller defining either name already throws. The gains are constant: there
+is no `SetPDGains`, since mjlab's actuators would not follow it.
+
+LocomanipController's `TorqueFeedforward` (the G1 configuration's walking fix)
+reads `GetPDGains` and silently drops the feedforward when it is absent. Without
+it the G1 demo grasped, pushed 0.17 m and fell sideways at 9.2 s
+(`verify_locomanip.py --robot LMC/G1 --task demo --cycles 1`, 2026-12-03); with
+it the same run completed: 2.34 m walked, upright, released, complete at 39.1 s.
+No other installed controller reads either call, so HRP5P and JVRC1 behaviour
+is unchanged.
+
+**Re-measure if:** a controller starts reading the gains to change them, or the
+torque action's PD fallback stops using `PDgains_sim.dat`.
+
+**History:**
+- 2026-12-03 -- added for the G1 locomanip port (docs/locomanip.md#g1).
+
 ## planned_zmp
 
 **Current:** `instance_datastore_plugin::planned_zmp` publishes the

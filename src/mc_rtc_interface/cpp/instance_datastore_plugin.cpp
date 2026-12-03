@@ -1,4 +1,5 @@
 #include "hpp/instance_datastore_plugin.hpp"
+#include <algorithm>
 #include <cmath>
 #include <set>
 #include <stdexcept>
@@ -109,5 +110,40 @@ namespace instance_datastore_plugin
         }
 
         for (const auto &name : names) register_name(controller, name);
+    }
+
+    void register_pd_gains(mc_control::MCController &controller, const IoLayout &layout)
+    {
+        if (layout.pd_kp.empty() && layout.pd_kd.empty()) return;
+
+        const auto &order = layout.input.joint_order;
+        if (layout.pd_kp.size() != order.size() || layout.pd_kd.size() != order.size())
+            throw std::invalid_argument("PD gains need one kp and one kd per joint_order entry");
+
+        auto      &datastore = controller.datastore();
+        const auto prefix    = controller.robot().name() + "::";
+        for (const auto *call : {"GetPDGains", "GetPDGainsByName"})
+            if (datastore.has(prefix + call))
+                throw std::invalid_argument("controller already defines " + prefix + call);
+
+        datastore.make_call(
+            prefix + "GetPDGains",
+            [kp = layout.pd_kp, kd = layout.pd_kd](std::vector<double> &p, std::vector<double> &d) -> bool
+            {
+                p = kp;
+                d = kd;
+                return true;
+            });
+        datastore.make_call(
+            prefix + "GetPDGainsByName",
+            [order, kp = layout.pd_kp, kd = layout.pd_kd](const std::string &joint, double &p, double &d) -> bool
+            {
+                const auto found = std::find(order.begin(), order.end(), joint);
+                if (found == order.end()) return false;
+                const auto i = static_cast<std::size_t>(found - order.begin());
+                p            = kp[i];
+                d            = kd[i];
+                return true;
+            });
     }
 } // namespace instance_datastore_plugin

@@ -45,7 +45,7 @@ int main(int argc, char **argv)
 
     auto layout                     = base_layout(configuration);
     layout.input.datastore_scalar   = {"set_support_foot"};
-    layout.output.datastore_scalar  = {"mc_mjlab::support_foot"};
+    layout.output.datastore_scalar  = {"mc_mjlab::support_foot", "pd_gains_checksum"};
     layout.output.datastore_vector3 = {"mc_mjlab::planned_zmp", "mc_mjlab::control_com", "mc_mjlab::control_com_vel"};
 
     std::vector<double> inputs(layout.input_size(), 0.0);
@@ -65,6 +65,7 @@ int main(int argc, char **argv)
         assert(std::abs(outputs[vectors + axis] - outputs[vectors + 3 + axis]) < 1e-12);
     for (std::size_t axis = 0; axis < 3; ++axis) assert(std::abs(outputs[vectors + 6 + axis]) < 1e-9);
     assert(outputs[support_foot] == 1.0);
+    assert(outputs[support_foot + 1] == -1.0);
 
     inputs[command] = 0.0;
     host.step();
@@ -83,6 +84,28 @@ int main(int argc, char **argv)
     inputs[command] = -1.0;
     host.step();
     assert(outputs[layout.output.status_offset()] == static_cast<double>(OutputLayout::WORKER_FAILED));
+
+    // mc_mujoco's gains calls, registered again on every controller build.
+    auto gains                    = base_layout(configuration);
+    gains.output.datastore_scalar = {"pd_gains_checksum"};
+    gains.pd_kp.assign(gains.input.joint_order.size(), 0.0);
+    gains.pd_kd.assign(gains.input.joint_order.size(), 0.0);
+    gains.pd_kp.front() = 300.0;
+    gains.pd_kd.back()  = 3.0;
+    {
+        std::vector<double> gain_inputs(gains.input_size(), 0.0);
+        std::vector<double> gain_outputs(gains.output_size(), 0.0);
+        seed(gain_inputs, gains);
+        ControllersHost gain_host(argv[1], 1, gains);
+        gain_host.initialize(gain_inputs, gain_outputs);
+        const auto checksum = gains.output.datastore_scalar_offset();
+        assert(gain_outputs[checksum] == 306.0);
+        gain_host.reset();
+        gain_host.step();
+        assert(gain_outputs[checksum] == 306.0);
+    }
+    gains.pd_kd.pop_back();
+    assert(initialization_throws(argv[1], gains));
 
     auto unknown                     = base_layout(configuration);
     unknown.output.datastore_vector3 = {"mc_mjlab::not_a_function"};

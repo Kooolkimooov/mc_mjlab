@@ -11,6 +11,19 @@ if TYPE_CHECKING:
   from mjlab.entity import Entity
 
 
+def read_reference_pd_gains(
+  path: str, ref_joint_order: Sequence[str]
+) -> dict[str, tuple[float, float]]:
+  """``{joint: (kp, kd)}`` from an mc_mujoco ``PDgains_sim.dat``, one row per joint."""
+  with open(path) as f:
+    rows = [line.split() for line in f if line.strip()]
+  return {
+    name: (float(row[0]), float(row[1]))
+    for name, row in zip(ref_joint_order, rows, strict=True)
+    if len(row) >= 2
+  }
+
+
 def apply_reference_pd_gains(
   entity: Entity,
   ref_joint_order: Sequence[str],
@@ -18,13 +31,7 @@ def apply_reference_pd_gains(
   path: str,
 ) -> None:
   """Set the entity's PD gains from an mc_mujoco ``PDgains_sim.dat``."""
-  with open(path) as f:
-    rows = [line.split() for line in f if line.strip()]
-  gains = {
-    name: (float(row[0]), float(row[1]))
-    for name, row in zip(ref_joint_order, rows, strict=True)
-    if len(row) >= 2
-  }
+  gains = read_reference_pd_gains(path, ref_joint_order)
 
   matched = 0
   for act in entity.actuators:

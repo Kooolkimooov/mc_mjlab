@@ -27,7 +27,10 @@ from mc_mjlab.bridge.sim_controller_bridge import SimControllerBridge
 from mc_mjlab.residuals.printer import ResidualPrinter
 from mc_mjlab.residuals.recovery_authority import RecoveryAuthority
 from mc_mjlab.robots import robot_module as mc_rtc
-from mc_mjlab.robots.pd_gains import apply_reference_pd_gains
+from mc_mjlab.robots.pd_gains import (
+  apply_reference_pd_gains,
+  read_reference_pd_gains,
+)
 
 if TYPE_CHECKING:
   from mjlab.envs import ManagerBasedRlEnv
@@ -512,13 +515,15 @@ class McRtcResidualActionBase(BaseAction):
     self._setup_datastore_outputs(cfg)
     self._setup_datastore_inputs(cfg)
 
-    if cfg.pd_gains_path is not None:
-      apply_reference_pd_gains(
-        self._entity,
-        self._bridge.layout.input.joint_order,
-        self._target_names,
-        cfg.pd_gains_path,
-      )
+    if cfg.pd_gains_path is None:
+      return
+    order = self._bridge.layout.input.joint_order
+    apply_reference_pd_gains(self._entity, order, self._target_names, cfg.pd_gains_path)
+
+    # mc_mujoco's `<robot>::GetPDGains`, which LocomanipController's G1 feedforward reads.
+    gains = read_reference_pd_gains(cfg.pd_gains_path, order)
+    self._bridge.layout.pd_kp = [gains[name][0] for name in order]
+    self._bridge.layout.pd_kd = [gains[name][1] for name in order]
 
   def _start_controllers(self, cfg: McRtcResidualActionCfg) -> None:
     """Map the shared-memory blocks, start the worker pool and initialize every row."""
