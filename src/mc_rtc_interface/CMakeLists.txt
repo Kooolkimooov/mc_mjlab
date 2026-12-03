@@ -7,6 +7,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# mc_rtc's ROS dependency pulls in ament, whose default `uninstall` target clashes with ours.
+set(AMENT_CMAKE_UNINSTALL_TARGET OFF)
 find_package(mc_rtc REQUIRED)
 
 add_library(
