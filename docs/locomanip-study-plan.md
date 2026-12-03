@@ -1518,19 +1518,24 @@ straight rescale, which would land between kilograms:
 | --- | --- | --- |
 | `masses` | 4 at 50 kg below 600, 9 at 25 kg over 600-800, 850, 900 | 14, 15.5, 17, 18.5; 20-28 at 1 kg; 29.5, 31 |
 | `transition_masses` | 600-800 at 25 kg | 20-28 at 1 kg |
-| `warmup_mass_kg` | 600 | 20 |
+| `warmup_mass_kg` | 600 | 17 |
 
 The warm-up is the nominal zero-residual episode a recycled row must complete
-before its target one. 600 kg was the heaviest cart HRP5P always completed;
-on G1 that is 20 kg (4/4 at 20 kg, 7/8 and 6/8 at 21 kg on the two builds). Above it a recycled row's
-warm-up would fall and leave the row unmeasured. The cohort now writes the
-warm-up mass into every row, and `cohort.json` records all three axes;
-older files rescore with the HRP5P defaults.
+before its target one; one that falls leaves the row unmeasured, and any
+unmeasured row withholds the report's full-range estimate. 600 kg was the
+heaviest cart HRP5P always completed. G1 uses 17 kg, two grid steps below 20 kg:
+there, `campaign-g1-credit-s42/validation-200` lost 4 of 480 warm-ups (1
+reference, 3 candidate; zero residual and nominal in both arms), while zero
+residual completed 32/32 at 17 and at 18.5 kg even with encoder draws. The
+cohort writes the warm-up mass into every row, and `cohort.json` records all
+three axes; older files rescore with the HRP5P defaults.
 
 **Re-measure if:** the G1 edge moves, which shifts all three axes with it.
 
 **History:**
-- 2026-12-03 -- added with the G1 coordinator mode.
+- 2026-12-03 -- added with the G1 coordinator mode, warm-up 20 kg (4/4 at 20 kg,
+  7/8 and 6/8 at 21 kg on the two builds). Same day: 17 kg after validation-200
+  came back `not_measured` on 4 fallen warm-ups.
 
 ## find_reference
 

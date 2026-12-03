@@ -16,7 +16,8 @@ WARMUP_MASS_KG = 600.0
 # HRP5P's layout on G1's 20-24 kg edge. docs/locomanip-study-plan.md#g1_mass_grid
 G1_MASS_GRID = (14, 15.5, 17, 18.5, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29.5, 31)
 G1_TRANSITION_GRID = tuple(range(20, 29))
-G1_WARMUP_MASS_KG = 20.0
+# 20 kg warm-ups fell 4 in 480. docs/locomanip-study-plan.md#g1_mass_grid
+G1_WARMUP_MASS_KG = 17.0
 
 #: Study robot to its mass axes: grid, equal-weight transition subset, warm-up.
 ROBOT_GRIDS: dict[str, dict[str, Any]] = {
