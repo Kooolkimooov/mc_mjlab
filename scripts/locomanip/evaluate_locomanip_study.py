@@ -12,8 +12,9 @@ import mjlab  # noqa: F401
 from evaluation.identity import file_identity, revision
 from evaluation.study_cohort import ROBOT_GRIDS, StudyCohort
 from evaluation.study_io import write_json
+from evaluation.study_reference import find_reference, same_controller
 from evaluation.study_rollout import run_study_conditions
-from evaluation.study_scenarios import scenarios
+from evaluation.study_scenarios import Scenario, scenarios
 from evaluation.study_statistics import summarize
 
 from mc_mjlab.tasks.locomanip_study import CONTROL_TASK_ID
@@ -39,6 +40,11 @@ def main() -> None:
   parser.add_argument("--device", default="cuda:0")
   parser.add_argument("--trace", action="store_true")
   parser.add_argument("--reverse", action="store_true")
+  parser.add_argument(
+    "--fresh-reference",
+    action="store_true",
+    help="measure a checkpoint-less reference even where a sibling study has",
+  )
   parser.add_argument("--pd-telemetry", action="store_true")
   parser.add_argument("--scenario", choices=sorted(scenarios()))
   parser.add_argument(
@@ -106,62 +112,98 @@ def main() -> None:
     else "custom"
     if args.cohort
     else "validation",
+    "reference_source": None,
   }
+  plain = not (args.fresh_reference or args.trace or args.reverse or args.pd_telemetry)
+  measured = find_reference(args.output, manifest) if plain else None
+  if measured is not None:
+    manifest["reference_source"] = str(measured.output)
+    print(f"[study] reference arm reused from {measured.output}", flush=True)
   write_json(args.output / "cohort.json", manifest)
-  all_rows = []
-  history = []
-  for arm in ("reference", "candidate"):
-    rows = [{**row, "arm": arm} for row in cohort.conditions()]
-    if args.reverse:
-      rows.reverse()
-    for batch, start in enumerate(range(0, len(rows), args.batch_size)):
-      pending = rows[start : start + args.batch_size]
-      latest = {}
-      for attempt in range(args.max_retries + 1):
-        label = f"{arm}-batch-{batch}-attempt-{attempt}"
-        result = run_study_conditions(
-          getattr(args, f"{arm}_task"),
-          pending,
-          checkpoint=getattr(args, f"{arm}_checkpoint"),
-          workers=args.workers,
-          device=args.device,
-          trace_path=args.output / f"{label}.jsonl" if args.trace else None,
-          pd_telemetry=args.pd_telemetry,
-          pd_rate_ids=frozenset(args.pd_rate_trace),
-          pd_rate_prefix=args.output / label,
-          scenario=scenario,
-          console_output=args.console_output,
-        )
-        write_json(args.output / f"{label}.json", result)
-        for row in result["rows"]:
-          latest[row["condition_id"]] = row
-        workers = {r["condition_id"] for r in result["rows"] if r["worker_failure"]}
-        starts = {
-          r["condition_id"] for r in result["rows"] if r["controller_start_failure"]
-        }
-        retry = workers
-        history.append(
-          {
-            "label": label,
-            "worker_failures": sorted(workers),
-            "controller_start_failures": sorted(starts),
-          }
-        )
-        pending = [row for row in pending if row["condition_id"] in retry]
-        print(
-          f"[study] {label}: {len(latest)} records, {len(pending)} worker failures",
-          flush=True,
-        )
-        if not pending:
-          break
-      all_rows.extend(latest.values())
-      write_json(args.output / "episodes.json", all_rows)
-      write_json(args.output / "retry_history.json", history)
-  report = summarize(all_rows, cohort)
+
+  history: list[dict] = []
+  if measured is None:
+    reference, _ = run_arm("reference", cohort, args, scenario, [], history)
+  else:
+    reference = measured.rows
+    history.extend({**h, "source": str(measured.output)} for h in measured.history)
+  candidate, provenances = run_arm(
+    "candidate", cohort, args, scenario, reference, history
+  )
+
+  if measured is not None and not same_controller(measured, provenances):
+    print("[study] controller files changed: measuring the reference", flush=True)
+    manifest["reference_source"] = None
+    write_json(args.output / "cohort.json", manifest)
+    history = [h for h in history if "source" not in h]
+    reference, _ = run_arm("reference", cohort, args, scenario, candidate, history)
+
+  report = summarize(reference + candidate, cohort)
   report["reference_checkpoint"] = manifest["reference"]["checkpoint"]
   report["candidate_checkpoint"] = manifest["candidate"]["checkpoint"]
+  report["reference_source"] = manifest["reference_source"]
   write_json(args.output / "report.json", report)
   print(json.dumps(report, indent=2))
+
+
+def run_arm(
+  arm: str,
+  cohort: StudyCohort,
+  args: argparse.Namespace,
+  scenario: Scenario | None,
+  done: list[dict],
+  history: list[dict],
+) -> tuple[list[dict], list[dict]]:
+  """Run one arm in batches, retry worker failures, and persist after each batch."""
+  rows = [{**row, "arm": arm} for row in cohort.conditions()]
+  if args.reverse:
+    rows.reverse()
+  measured: list[dict] = []
+  provenances: list[dict] = []
+  for batch, start in enumerate(range(0, len(rows), args.batch_size)):
+    pending = rows[start : start + args.batch_size]
+    latest = {}
+    for attempt in range(args.max_retries + 1):
+      label = f"{arm}-batch-{batch}-attempt-{attempt}"
+      result = run_study_conditions(
+        getattr(args, f"{arm}_task"),
+        pending,
+        checkpoint=getattr(args, f"{arm}_checkpoint"),
+        workers=args.workers,
+        device=args.device,
+        trace_path=args.output / f"{label}.jsonl" if args.trace else None,
+        pd_telemetry=args.pd_telemetry,
+        pd_rate_ids=frozenset(args.pd_rate_trace),
+        pd_rate_prefix=args.output / label,
+        scenario=scenario,
+        console_output=args.console_output,
+      )
+      write_json(args.output / f"{label}.json", result)
+      provenances.append(result["controller_provenance"])
+      for row in result["rows"]:
+        latest[row["condition_id"]] = row
+      workers = {r["condition_id"] for r in result["rows"] if r["worker_failure"]}
+      starts = {
+        r["condition_id"] for r in result["rows"] if r["controller_start_failure"]
+      }
+      history.append(
+        {
+          "label": label,
+          "worker_failures": sorted(workers),
+          "controller_start_failures": sorted(starts),
+        }
+      )
+      pending = [row for row in pending if row["condition_id"] in workers]
+      print(
+        f"[study] {label}: {len(latest)} records, {len(pending)} worker failures",
+        flush=True,
+      )
+      if not pending:
+        break
+    measured.extend(latest.values())
+    write_json(args.output / "episodes.json", done + measured)
+    write_json(args.output / "retry_history.json", history)
+  return measured, provenances
 
 
 if __name__ == "__main__":

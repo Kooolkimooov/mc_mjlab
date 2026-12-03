@@ -1532,6 +1532,31 @@ older files rescore with the HRP5P defaults.
 **History:**
 - 2026-12-03 -- added with the G1 coordinator mode.
 
+## find_reference
+
+**Current:** `evaluate_locomanip_study.py` reuses a checkpoint-less (zero
+residual) reference arm that a sibling study folder already measured instead of
+running it again. On the G1 campaign that halves each milestone: an arm is 15
+batches of about 6.3 min on 4 workers beside training, so 1.6 of 3.2 h.
+`evaluation/study_reference.py` accepts a sibling only if it measured the arm
+itself (`reference_source` null), every `REFERENCE_FIELDS` entry of its
+`cohort.json` equals this run's, its head carried no uncommitted edit under
+`src/` or `etc/` and `git diff` from that head to the working tree is empty
+there, and its reference rows cover every condition. Controller files are
+checked after the candidate arm: if any candidate batch's
+`controller_provenance` fails `provenance_matches` against the reused one, the
+reference is measured afresh. `cohort.json` and `report.json` record the reused
+folder as `reference_source`; copied retry entries carry `source`. Runs are not
+bitwise repeatable ([Zero-policy repeatability](#zero-policy-repeatability)), so
+every milestone is then compared against one shared draw of the reference
+rather than its own. `--fresh-reference`, `--trace`, `--reverse` and
+`--pd-telemetry` always measure it.
+
+**History:**
+- 2026-12-03 -- added while `campaign-g1-credit-s42` validated its first
+  milestone, so `validation-200` measures the reference and later milestones
+  reuse it.
+
 ## credit seeds
 
 **Current:** seeds 43 and 44 of the credit variant, queued in one coordinator
