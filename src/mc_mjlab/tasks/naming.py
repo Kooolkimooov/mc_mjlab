@@ -17,4 +17,5 @@ def get_task_name(dir_name: str, mc_rtc_config_path: Path, suffix: str = "") -> 
   if suffix:
     task_name += "-"
     task_name += suffix
-  return task_name.title().replace("_", "-")
+  # A wrapped module's MainRobot carries its prefix: LMC/G1 becomes Lmc-G1.
+  return task_name.title().replace("_", "-").replace("/", "-")

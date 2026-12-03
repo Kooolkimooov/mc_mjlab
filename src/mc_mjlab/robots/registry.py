@@ -11,6 +11,7 @@ from mjlab.entity import EntityCfg
 
 from mc_mjlab.bridge.config import get_main_robot_name
 from mc_mjlab.robots.collisions import enable_all_collision_geoms
+from mc_mjlab.robots.G1 import g1_constants
 from mc_mjlab.robots.HRP5P import hrp5p_constants
 from mc_mjlab.robots.JVRC1 import jvrc1_constants
 from mc_mjlab.robots.RHPS1 import rhps1_constants
@@ -65,6 +66,21 @@ ROBOTS: dict[str, RobotSpec] = {
     get_actuated_joints=rhps1_constants.get_actuated_joints,
     get_residual_joints=rhps1_constants.get_residual_joints,
     pd_gains_path=rhps1_constants.RHPS1_PD_GAINS_PATH,
+    names_collision_geoms=True,
+  ),
+  "G1": RobotSpec(
+    cfg_fn=g1_constants.get_robot_cfg,
+    get_actuated_joints=g1_constants.get_actuated_joints,
+    get_residual_joints=g1_constants.get_residual_joints,
+    pd_gains_path=g1_constants.G1_PD_GAINS_PATH,
+    names_collision_geoms=True,
+  ),
+  # The same robot: the wrapper only declares fake force sensors, so it builds.
+  "LMC/G1": RobotSpec(
+    cfg_fn=g1_constants.get_robot_cfg,
+    get_actuated_joints=g1_constants.get_actuated_joints,
+    get_residual_joints=g1_constants.get_residual_joints,
+    pd_gains_path=g1_constants.G1_PD_GAINS_PATH,
     names_collision_geoms=True,
   ),
 }

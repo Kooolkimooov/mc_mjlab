@@ -49,3 +49,10 @@ def controller_is_installed(controller_name: str) -> bool:
     (library_dir / "mc_controller" / f"{controller_name}.so").is_file()
     for library_dir in controller_library_dirs()
   )
+
+
+def robot_module_is_installed(module_name: str) -> bool:
+  """Whether mc_rtc's robot loader offers this module, such as ``LMC/G1``."""
+  import mc_rbdyn
+
+  return module_name in mc_rbdyn.RobotLoader.available_robots()

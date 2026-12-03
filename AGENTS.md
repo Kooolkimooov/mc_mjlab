@@ -7,7 +7,7 @@ This file provides guidance to coding agents working in this repository.
 
 mc_rtc controller integration for mjlab: an mjlab action term that steps one
 mc_rtc whole-body controller per environment and adds an RL residual on top,
-plus the robot assets (HRP5P, JVRC1, RHPS1) it drives. The coupling replicates
+plus the robot assets (HRP5P, JVRC1, RHPS1, G1) it drives. The coupling replicates
 mc_mujoco's fidelity (real PD gains, force/IMU sensor feeds, substep target
 interpolation), so mc_mujoco is the reference when behavior is in question.
 The one deliberate deviation: controller steps are dispatched asynchronously
@@ -68,7 +68,8 @@ uv run describe <TaskID> --env.scene.num-envs 8 --agent.algorithm.learning-rate 
 # built by tasks/naming.py, which reads Enabled/MainRobot from
 # etc/mc_rtc.yaml and then `.title().replace("_", "-")`s the whole string -- so
 # LogisticController_ismpc/HRP5P become Logisticcontroller-Ismpc/Hrp5P, not the
-# spelling in the yaml. Never hand-assemble one: run list-envs.
+# spelling in the yaml; a `/` becomes `-` too (LMC/G1 -> Lmc-G1). Never
+# hand-assemble one: run list-envs.
 uv run train Mc-Mjlab-Residual-Balance-Logisticcontroller-Ismpc-Hrp5P-Position
 uv run play  Mc-Mjlab-Residual-Balance-Logisticcontroller-Ismpc-Hrp5P-Position \
   --checkpoint-file <model.pt>
@@ -367,7 +368,7 @@ From mjlab down to mc_rtc:
   `mdp.<submodule>.<term>` and says which file defines the term.
 - `robots/<ROBOT>/<robot>_constants.py` — per-robot constants: spec loading
   (collisions disabled by default, geom groups 2=visual/3=collision/4=sites),
-  actuator configs, stance initial state, PD-gains path. The three are
+  actuator configs, stance initial state, PD-gains path. The four are
   parallel by construction; each is thin, delegating to the shared
   `robots/*.py` helpers below, and differing only in the
   robot-specific names (root body, foot bodies, deactivated joints).

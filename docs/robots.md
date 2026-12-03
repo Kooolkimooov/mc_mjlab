@@ -1,6 +1,6 @@
 # Robot configuration
 
-The three robots (HRP5P, JVRC1, RHPS1) are parallel by construction: each
+The four robots (HRP5P, JVRC1, RHPS1, G1) are parallel by construction: each
 `robots/<ROBOT>/<robot>_constants.py` is thin and delegates to the shared helpers
 in `robots/*.py`, differing only in robot-specific names — root body, foot bodies,
 deactivated joints.
@@ -151,3 +151,43 @@ pick the same one, and picking differently is the invisible failure described
 above — so the parameter is the only safe way to switch, and deleting it would
 leave `True` hardcoded in six places. A 2026-09-16 scope review proposed
 removing it; it was kept for this reason.
+
+## g1
+
+**Current:** `robots/G1` is mc_g1's default G1, MainRobot `G1`: the 29-DoF
+rev 1.0 (module name `g1_29dof_rev_1_0`), which declares no force sensors.
+`LMC/G1` is LocomanipController's wrapper of it (`description/src/g1_fake_ft.cpp`,
+branch `mc_mjlab-g1-setup`) and registers the same `RobotSpec`. The wrapper only
+declares four fake force sensors (feet on the ankle-roll links, hands on the
+rubber-hand links), without which the controller's impedance tasks do not build;
+the real G1 has none, and mc_mujoco reports them as zero. It shares refJointOrder,
+stance, limits and URDF with `G1` (`tests/test_g1_modules.py`).
+LocomanipController takes `LMC/G1`; anything else takes `G1`. Assets link from
+mc_mujoco's `g1/` share (`g1/xml/g1_29dof_rev_1_0.xml`,
+`g1/pdgains/g1_29dof_rev_1_0/`), which keys them by model, not by `<ROBOT>`.
+
+Zero residual under mc_rtc's `Posture` controller, `MainRobot: G1`, position
+control, 2 envs, 10 s, 2026-12-03: pelvis z 0.760 m at reset, 0.752 m from 1 s
+to 10 s, 0.1 mm horizontal drift, no termination.
+
+Three differences from the other robots' MJCFs:
+
+- No force sensors. `G1_FORCE_SENSOR_SITES` adds MuJoCo `_fsensor`/`_tsensor`
+  pairs under the wrapper's names and frames, under either module. They are
+  simulation-only instruments for the privileged terms that look those names up
+  (`mdp.sensors.GROUND_CONTACT_SENSORS`): the locomanip ZMP rewards and metrics and
+  the critic's `measured_zmp_offset`. The actor reads none of them. Under `G1`
+  nothing feeds them to the controller: the bridge forwards only a module's
+  declared sensors. The hand sites sit on `<side>_wrist_yaw_link` at the rubber-hand offset
+  (0.0415, +-0.003, 0), since the MJCF merges the fixed rubber-hand link into that
+  body.
+- Each foot collides through four r = 5 mm corner spheres, not one sole geom,
+  named `<side>_foot_collision_<i>`.
+- All 29 joints are in refJointOrder and actuated; the module has no fixed joints,
+  so every one takes the residual.
+
+**Re-measure if:** the wrapper moves its sensor frames, or mc_mujoco's G1 model
+changes its foot geometry (`G1_FOOT_SPHERES` raises).
+
+**History:**
+- 2026-12-03 -- added for the G1 locomanip port.
