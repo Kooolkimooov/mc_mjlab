@@ -9,7 +9,7 @@ from pathlib import Path
 import _scripts_path  # noqa: F401
 import mjlab  # noqa: F401
 from evaluation.identity import file_identity, revision
-from evaluation.study_cohort import StudyCohort
+from evaluation.study_cohort import WARMUP_MASS_KG, StudyCohort
 from evaluation.study_io import write_json
 from evaluation.study_statistics import summarize
 
@@ -31,7 +31,11 @@ def rescore(directory: Path) -> None:
     if key in fields:
       fields[key] = tuple(fields[key])
   episodes = directory / "episodes.json"
-  report = summarize(json.loads(episodes.read_text()), StudyCohort(**fields))
+  rows = json.loads(episodes.read_text())
+  for row in rows:
+    # Rows recorded before the field existed all warmed up at this fixed mass.
+    row.setdefault("warmup_mass_kg", WARMUP_MASS_KG)
+  report = summarize(rows, StudyCohort(**fields))
 
   report["reference_checkpoint"] = manifest["reference"]["checkpoint"]
   report["candidate_checkpoint"] = manifest["candidate"]["checkpoint"]
