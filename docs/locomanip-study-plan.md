@@ -363,9 +363,9 @@ A promoted candidate must satisfy all of these against zero and learned referenc
    mass stratum; report tilt/collapse separately but judge their union.
 5. Held-out safe completion gain over original-scale reference with paired **95%**
    interval excluding zero.
-6. No more halted completions than the reference ([HALT_FLOOR](#halt_floor)),
-   at least **90%** reference displacement on jointly completed matched cases,
-   and no more incomplete/timeouts. Amended 2026-11-16 from a 95% ratio alone.
+6. No more halted completions than the reference ([HALT_FLOOR](#halt_floor))
+   and no more incomplete/timeouts. Amended 2026-11-16 from a 95% ratio alone,
+   and 2026-12-04 to drop the 90% ratio that amendment kept.
 7. Safety checks pass on both additional training seeds.
 
 Inconclusive evidence never promotes. If none passes, retain production and
@@ -1031,6 +1031,12 @@ smokes verified mechanisms and checkpoint compatibility only.
 
 ## Amendments
 
+- 2026-12-04 — Criterion 6 (user decision): a policy must walk and not fall;
+  how far it walks is not judged. The 90% jointly-completed ratio is dropped and
+  [HALT_FLOOR](#halt_floor) lowered from 0.5 to 0.3 of the reference walk, so
+  only a stall counts. G1 credit walks 0.46-0.67 of its reference's distance at
+  every milestone. Amended before any held-out evaluation; `rescored-report.json`
+  beside each archived validation applies it.
 - 2026-11-16 — Criterion 6 (user decision): the 95% jointly-completed
   displacement ratio alone is replaced by a per-run halting check against the
   reference plus a 90% ratio ([HALT_FLOOR](#halt_floor)). The ratio rejected
@@ -1503,6 +1509,16 @@ change), or the variant is trained.
 
 **History:**
 - 2026-12-03 -- added; not trained. Same day: `run_locomanip_study.py --robot G1`.
+- 2026-12-04 -- `campaign-g1-credit-s42` finished (resumed once from
+  `model_820`, [resume_seed](#resume_seed)). Full-range completion gain against
+  zero residual, 95% interval: 200 +0.529 [0.492, 0.565], 400 +0.562 [0.535,
+  0.590], 600 +0.154 [0.104, 0.204], 800 +0.265 [0.210, 0.317], 1000 +0.573
+  [0.548, 0.598], 1200-1800 +0.556 to +0.571, 1999 +0.560 [0.531, 0.588].
+  Failure and timeout gates pass at 400 and from 1000 on; 600 and 800 are the
+  collapsed stretch. Combined failures per 480: reference 275, `model_1999` 6,
+  `model_1000` 0. Walking passes everywhere under the 2026-12-04
+  [HALT_FLOOR](#halt_floor). Validations after the first took about 52 min each
+  on the reused reference arm ([find_reference](#find_reference)).
 
 ## G1_MASS_GRID
 
@@ -1720,30 +1736,40 @@ changes. Held-out results do not reopen selection.
 ## HALT_FLOOR
 
 **Current:** criterion 6's walking check. A completed run is *halted* when it
-covers under `HALT_FLOOR` (0.5) of the reference's walk at its mass: a
+covers under `HALT_FLOOR` (0.3) of the reference's walk at its mass: a
 least-squares line through the reference arm's completed runs, flat when they
 share one mass, extrapolated past the heaviest mass the reference completes.
-`no_halting_increase` requires no more halted runs than the reference;
-`walking_preserved` adds a jointly-completed ratio of at least `WALKING_RATIO`
-(0.9). Both count every completion, so the heavy carts only the candidate
-completes are checked too.
+`no_halting_increase`, reported again as `walking_preserved`, requires no more
+halted runs than the reference. It counts every completion, so the heavy carts
+only the candidate completes are checked too. Distance is not judged:
+`jointly_completed_displacement_ratio` is still reported and gates nothing.
 
 Walking falls with mass even for the reference (credit-s42 validation-1999,
 reference medians 0.936 m at 400 kg to 0.633 m at 750 kg). The fitted line
 reaches 0.454-0.476 m at 900 kg across the archived validations, below the
 0.524-0.564 m median credit completion there, so the extrapolated floor errs
-lenient. Rescored over all 34 archived reports
-(`scripts/locomanip/rescore_locomanip_study.py`): `model_1180` has 0-1 halted
-completions per 480. Credit `model_1999` has 0 (s42), 0 (s43) and 1 (s44:
-`seed=1001/mass=850/repeat=2/lifecycle=recycled`, 0.152 m against 0.518 m
-expected, 28 degrees maximum tilt, 0.598 m minimum height; other 850 kg
-completions stay within 11.6 degrees and above 0.721 m). Jointly-completed
-ratios of all residual policies span 0.947-1.016.
+lenient. Rescored over 44 reports, the 34 archived HRP5P ones and G1
+credit-s42's ten (`scripts/locomanip/rescore_locomanip_study.py`): every
+candidate has 0 halted completions per 480 except credit-s42 `model_1000` (1)
+and credit-s44 `model_1999` (1: `seed=1001/mass=850/repeat=2/lifecycle=recycled`,
+0.152 m against 0.518 m expected, 0.29 of it, so it sits just under the floor;
+28 degrees maximum tilt, 0.598 m minimum height; other 850 kg completions stay
+within 11.6 degrees and above 0.721 m). Jointly-completed ratios span
+0.947-1.016 on HRP5P and 0.46-0.67 on G1, whose shortest completion, 0.89 m,
+clears a floor of about 0.72 m.
 
 **Re-measure if:** the walk's duration or the push phases change, or the
 reference's completions stop falling roughly linearly with mass.
 
 **History:**
+- 2026-12-04 -- 0.5 became 0.3 and the 90% ratio was dropped, user decision
+  (see Amendments). At 0.5 G1 credit-s42 had 0-435 halted completions per 480
+  (16 at `model_1999`), none at 0.3, walking 1.1-1.5 m where its reference
+  walks 2.4 m, both ending at 39.1 s. On HRP5P four verdicts flip to walking,
+  each one completion between 0.3 and 0.5 of its expected walk: arms-waist 400,
+  1400 and 1999, credit-s42 1400. Credit-s42 1000 (2 halts, now 1) and credit-s44
+  1999 still fail. No HRP5P ratio was under 0.9, so dropping it changed nothing
+  there. The 2026-11-16 `rescored-report.json` files were overwritten.
 - 2026-11-16 -- the seed-44 halt traced (`campaign-credit-s44/trace-1999-850kg`,
   against seed 42 on seed 1001 850 kg, three draws, both lifecycles): no stall.
   It walks with every other run through Hold (~0.62 m by 47.5 s), then after
