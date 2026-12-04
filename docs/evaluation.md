@@ -1063,7 +1063,7 @@ payload, which the balance-shaped report had no way to express.
 
 ## scripts/locomanip
 
-**Current:** the 24 locomanip-only scripts live in `scripts/locomanip/` under
+**Current:** the 25 locomanip-only scripts live in `scripts/locomanip/` under
 their original basenames: every `*locomanip*` script plus
 `compare_study_runs.py` and `probe_hand_wrench_adaptation.py`. Run them as
 `uv run python scripts/locomanip/<name>.py`. A command recorded before

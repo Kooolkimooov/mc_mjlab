@@ -290,6 +290,14 @@ curriculum, and every episode pushes the same waypoint until you randomize one â
 see [docs/locomanip.md](docs/locomanip.md#locomanip_residual_env_cfg) for what is
 wired and what is deliberately missing.
 
+Locomanip tasks draw a new cart mass at every reset. To watch a checkpoint at
+one mass, `play_locomanip.py` pins it and passes every other argument to `play`:
+
+```sh
+uv run python scripts/locomanip/play_locomanip.py <TaskID> --mass-kg 26 \
+  --checkpoint-file <model.pt> --num-envs 1 --viewer native
+```
+
 The position-residual task (including its motion and braking variants) disables
 all measured hand and foot force/torque feedback to mc_rtc. Forces remain
 available to the privileged critic, rewards and metrics. Older sensor-enabled
