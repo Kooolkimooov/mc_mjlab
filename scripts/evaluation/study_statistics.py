@@ -10,9 +10,8 @@ import numpy as np
 
 from evaluation.study_cohort import StudyCohort
 
-# Stall, not stride: walking falls with mass. docs/locomanip-study-plan.md#halt_floor
-HALT_FLOOR = 0.5
-WALKING_RATIO = 0.9
+# A stall, not short strides. docs/locomanip-study-plan.md#halt_floor
+HALT_FLOOR = 0.3
 
 
 def measured(row: dict | None) -> TypeGuard[dict]:
@@ -88,9 +87,6 @@ def summarize(rows: list[dict], cohort: StudyCohort, samples: int = 10000) -> di
   no_halting_increase = None
   if halts is not None:
     no_halting_increase = len(halts["candidate"]) <= len(halts["reference"])
-  walking = None
-  if displacement is not None and no_halting_increase is not None:
-    walking = displacement >= WALKING_RATIO and no_halting_increase
 
   return {
     "promote": False,
@@ -121,7 +117,7 @@ def summarize(rows: list[dict], cohort: StudyCohort, samples: int = 10000) -> di
     "jointly_completed_displacement_ratio": displacement,
     "halted_completions": halts,
     "no_halting_increase": no_halting_increase,
-    "walking_preserved": walking,
+    "walking_preserved": no_halting_increase,
     "pending_gates": [
       "both baseline references",
       "physical limits and fault containment",

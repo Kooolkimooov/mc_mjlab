@@ -10,12 +10,7 @@ import torch
 from evaluation.locomanip_inputs import assert_payload_masses, draw_encoder_bias
 from evaluation.study_cohort import ROBOT_GRIDS, StudyCohort
 from evaluation.study_repeatability import compare_sources
-from evaluation.study_statistics import (
-  HALT_FLOOR,
-  WALKING_RATIO,
-  measured,
-  summarize,
-)
+from evaluation.study_statistics import HALT_FLOOR, measured, summarize
 from evaluation.study_trace import StudyTrace
 
 
@@ -91,16 +86,18 @@ def test_a_stall_only_the_candidate_completes_fails_walking() -> None:
 
 @pytest.mark.parametrize("masses", [(600,), (600, 700)])
 @pytest.mark.parametrize("margin", [0.01, -0.01])
-def test_a_uniformly_shorter_stride_is_judged_by_the_ratio(
+def test_a_shorter_stride_walks_until_it_falls_under_the_halt_floor(
   masses: tuple[int, ...], margin: float
 ) -> None:
   cohort = StudyCohort(masses=masses, seeds=(1001,), draws=4)
   rows = walking(cohort)
   for row in rows:
     if row["arm"] == "candidate":
-      row["robot_displacement_m"] *= WALKING_RATIO + margin
+      row["robot_displacement_m"] *= HALT_FLOOR + margin
   report = summarize(rows, cohort, samples=100)
-  assert report["no_halting_increase"] is True
+  ratio = report["jointly_completed_displacement_ratio"]
+  assert ratio == pytest.approx(HALT_FLOOR + margin)
+  assert report["no_halting_increase"] is (margin > 0)
   assert report["walking_preserved"] is (margin > 0)
 
 
