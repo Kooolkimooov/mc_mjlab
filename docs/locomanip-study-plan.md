@@ -1031,6 +1031,10 @@ smokes verified mechanisms and checkpoint compatibility only.
 
 ## Amendments
 
+- 2026-12-05 — Seed 45 (user decision): G1 credit trains a fourth seed after
+  s44 completed by standing in place ([G1_CREDIT](#g1_credit)), to see how often
+  that recurs. `run_locomanip_study.py --seed` admits 45; S9 names only 43 and
+  44 for replication, so seed 45 is exploratory.
 - 2026-12-04 — Criterion 6 (user decision): a policy must walk and not fall;
   how far it walks is not judged. The 90% jointly-completed ratio is dropped and
   [HALT_FLOOR](#halt_floor) lowered from 0.5 to 0.3 of the reference walk, so

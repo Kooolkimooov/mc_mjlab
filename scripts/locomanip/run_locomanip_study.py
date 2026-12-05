@@ -45,7 +45,10 @@ def main() -> None:
   parser.add_argument(
     "--variant", choices=sorted({v for ids in VARIANTS.values() for v in ids})
   )
-  parser.add_argument("--seed", type=int, nargs="+", choices=(42, 43, 44), default=[42])
+  # S9's seeds plus 45, user decision. docs/locomanip-study-plan.md#amendments
+  parser.add_argument(
+    "--seed", type=int, nargs="+", choices=(42, 43, 44, 45), default=[42]
+  )
   parser.add_argument("--reference", type=Path, help="control checkpoint, HRP5P only")
   parser.add_argument(
     "--output", required=True, help="campaign directory; {seed} names one per seed"
