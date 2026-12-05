@@ -1519,6 +1519,19 @@ change), or the variant is trained.
   `model_1000` 0. Walking passes everywhere under the 2026-12-04
   [HALT_FLOOR](#halt_floor). Validations after the first took about 52 min each
   on the reused reference arm ([find_reference](#find_reference)).
+- 2026-12-05 -- seeds 43 and 44 (`campaign-g1-credit-s43`, `-s44`), `model_1999`
+  only, each measuring its own reference (about 1 h 40 min per validation).
+  Completion gain, 95% interval: s43 +0.565 [0.535, 0.594], s44 +0.565 [0.540,
+  0.590]. Combined failures per 480, reference / candidate: s43 277 / 6 (29.5 kg
+  2, 31 kg 4), s44 272 / 1 (28 kg); no timeouts. s43 walks: 0 halted, completions
+  0.97 m at least, per-mass medians 1.10-1.43 m against the reference's 2.40 m
+  (ratio 0.509). s44 stands: 477 of 479 completions halted, median 0.03 m
+  (-0.47 to 0.96 m, ratio 0.033), with the full 33.1 s in phase 4 and the episode
+  ending at 39.1 s like the reference's, so `task_complete` comes from the
+  controller's phase sequence, not distance. Median `forward_cart_lag` 0.961
+  (s43 0.024). It fails criterion 6 alone; survival alone would have passed it.
+  Training-time `Episode_Metrics/robot_displacement` splits by iteration 200:
+  s42 and s43 1.1-1.9 m from then on, s44 0.10-0.81 m.
 
 ## G1_MASS_GRID
 
@@ -1762,6 +1775,9 @@ clears a floor of about 0.72 m.
 reference's completions stop falling roughly linearly with mass.
 
 **History:**
+- 2026-12-05 -- first stand-still caught: G1 credit-s44 `model_1999`, 477 of
+  479 completions halted, median 0.03 m ([G1_CREDIT](#g1_credit)). G1 s43
+  had none, its shortest completion 0.97 m.
 - 2026-12-04 -- 0.5 became 0.3 and the 90% ratio was dropped, user decision
   (see Amendments). At 0.5 G1 credit-s42 had 0-435 halted completions per 480
   (16 at `model_1999`), none at 0.3, walking 1.1-1.5 m where its reference
