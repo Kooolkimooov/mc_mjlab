@@ -13,6 +13,7 @@ from mc_mjlab.tasks.locomanip.profiles import G1, HRP5P
 from mc_mjlab.tasks.locomanip_study.config import (
   CONTROL,
   G1_CREDIT,
+  G1_SPECS,
   SPECS,
   study_cfg,
   study_ppo_cfg,
@@ -40,17 +41,22 @@ if controller_ships_tasks(MC_RTC_YAML, TASK_DIR):
     )
     register_evaluation(task_id, LOCOMANIP_EVALUATION)
 
-#: The credit bundle on G1, the one study variant reproduced there.
-G1_CREDIT_TASK_ID = get_task_name(TASK_DIR, G1.mc_rtc_yaml, G1_CREDIT.suffix)
+#: The credit bundle on G1, and the same with its stability reward walk-gated.
+G1_TASK_IDS = {
+  spec.suffix: get_task_name(TASK_DIR, G1.mc_rtc_yaml, spec.suffix) for spec in G1_SPECS
+}
+G1_CREDIT_TASK_ID = G1_TASK_IDS[G1_CREDIT.suffix]
 
 if controller_ships_tasks(G1.mc_rtc_yaml, TASK_DIR) and robot_ships_tasks(
   G1.mc_rtc_yaml, TASK_DIR
 ):
-  register_mjlab_task(
-    task_id=G1_CREDIT_TASK_ID,
-    env_cfg=study_cfg(G1_CREDIT, profile=G1),
-    play_env_cfg=study_cfg(G1_CREDIT, play=True, profile=G1),
-    rl_cfg=study_ppo_cfg(G1_CREDIT, experiment_name=G1_CREDIT_TASK_ID),
-    runner_cls=McRtcResidualOnPolicyRunner,
-  )
-  register_evaluation(G1_CREDIT_TASK_ID, LOCOMANIP_EVALUATION)
+  for spec in G1_SPECS:
+    task_id = G1_TASK_IDS[spec.suffix]
+    register_mjlab_task(
+      task_id=task_id,
+      env_cfg=study_cfg(spec, profile=G1),
+      play_env_cfg=study_cfg(spec, play=True, profile=G1),
+      rl_cfg=study_ppo_cfg(spec, experiment_name=task_id),
+      runner_cls=McRtcResidualOnPolicyRunner,
+    )
+    register_evaluation(task_id, LOCOMANIP_EVALUATION)

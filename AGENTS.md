@@ -304,15 +304,15 @@ From mjlab down to mc_rtc:
   sub-*packages* are walked, so a task added as a bare module never registers;
   and `register_mjlab_task` takes built cfgs, so `import mjlab` now builds this
   repo's env cfgs — without a sourced mc_rtc workspace mjlab's loader reports
-  that as a `[WARN]` plus traceback rather than failing. Thirty-two ids register
-  where the workspace ships `LMC/G1` (its five drop otherwise),
+  that as a `[WARN]` plus traceback rather than failing. Thirty-three ids register
+  where the workspace ships `LMC/G1` (its six drop otherwise),
   and they are all of them (six residual-balance, two zero-residual, eight locomanip --
   a demo and position residual for each of HRP5P/JVRC1/G1, and hand-force feedback
   for HRP5P/JVRC1, since G1's force sensors are fake --
   three joint residual motion tasks, three braking tasks, one each for residual_mpc and
   residual_feedback, one HRP5P locomanip safety task, and six HRP5P
   `locomanip_study` variants: control, arms-waist, coordinated, history-10,
-  history-20 and credit, plus credit on G1):
+  history-20 and credit, plus credit and walk-gated credit-walk on G1):
   the ten archived ablations and their
   `MC_MJLAB_REGISTER_ARCHIVED_TASKS` switch are gone. Reproducing an archived
   experiment means checking out the revision before that cleanup; every

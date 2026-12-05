@@ -10,3 +10,4 @@ from mc_mjlab.tasks.locomanip.mdp import observations as observations
 from mc_mjlab.tasks.locomanip.mdp import payload_mixture as payload_mixture
 from mc_mjlab.tasks.locomanip.mdp import rewards as rewards
 from mc_mjlab.tasks.locomanip.mdp import terminations as terminations
+from mc_mjlab.tasks.locomanip.mdp import walking as walking

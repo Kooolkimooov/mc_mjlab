@@ -1031,6 +1031,12 @@ smokes verified mechanisms and checkpoint compatibility only.
 
 ## Amendments
 
+- 2026-12-05 — G1 credit-walk (user decision): a new variant, G1 credit with its
+  stability reward paid during Hold only while the robot keeps walking
+  ([G1_WALK_GATE](#g1_walk_gate)), after seeds 44 and 45 completed by standing or
+  creeping. The gate multiplies the reward rather than adding a speed bonus, so
+  a stall cannot be traded for stability. Its campaigns are new; the G1 credit
+  results stand as recorded.
 - 2026-12-05 — Seed 45 (user decision): G1 credit trains a fourth seed after
   s44 completed by standing in place ([G1_CREDIT](#g1_credit)), to see how often
   that recurs. S9 names only 43 and 44 for replication, so seed 45 is
@@ -1543,6 +1549,59 @@ change), or the variant is trained.
   ratio 0.243) against the reference's 2.40 m; median `forward_cart_lag` 0.969.
   Fails criterion 6. Training-time displacement, 200-iteration means: 0.96,
   0.72, 0.32, then 0.43-0.87 m. Two of four G1 seeds pass criterion 6.
+
+## G1_WALK_GATE
+
+**Current:** `G1_CREDIT_WALK` (`credit-walk`, task
+`Mc-Mjlab-Locomanip-Study-Locomanipcontroller-Lmc-G1-Credit-Walk`) is
+[G1_CREDIT](#g1_credit) with one change: `contact_dcm_stability` becomes
+`walking_contact_dcm_stability`, the same score multiplied by a 0/1 gate. The
+gate is 0 when both hands are in Hold, the Hold has lasted `onset_s` (2.8 s)
+plus `window_s` (3.0 s), and the root covered less than `min_speed_m_s` (0.02
+m/s) times the window along its heading over the last 3.0 s. Everywhere else it
+is 1. Weight, every other term, actions, observations, events and PPO settings
+are G1 credit's.
+
+A product, not a bonus, so that walking cannot be traded for stability: a stalled
+step scores 0 however stable it is, and the stability score is the only reward
+term with a positive weight (`test_g1_credit_walk_gates_only_the_stability_reward`).
+Going faster than the threshold earns nothing either, so stability is not traded
+for distance. What a stall still saves is penalty: per episode the other terms
+total about -0.36, and a fall costs -200 x 0.02 s = -4 plus the remaining
+stability, against about 21 of gated stability over the 27 s of Hold the gate
+covers.
+
+- `onset_s`: the G1 baseline holds still for its first 2.62-2.80 s of Hold (Hold
+  starts at 4.52 s) before LocomanipController takes a step, across 17, 22 and
+  26 kg and both traced seeds. It then walks until Hold ends.
+- `window_s`: a stride makes speed pulse. Slowest windowed speed per run after
+  Hold + 4 s, m/s (`campaign-g1-credit-s42/trace-1999-walk`,
+  `campaign-g1-credit-s44/trace-1999-walk`, seed 1001, 17/22/26 kg, two fresh
+  draws; the custom cohort warms recycled rows at its 600 kg default, which G1
+  fails, so they are excluded):
+
+  | Window | s42 `model_1999` | baseline | s44 `model_1999` |
+  | --- | --- | --- | --- |
+  | 1 s | 0.005-0.014 | 0.026-0.029 | -0.043 to -0.015 |
+  | 2 s | 0.021-0.030 | 0.035-0.038 | -0.025 to -0.002 |
+  | 3 s | 0.024-0.027 | 0.040-0.041 | -0.012 to 0.001 |
+
+- `min_speed_m_s`: criterion 6's floor, 0.3 of the baseline's ~0.075 m/s walk,
+  is 0.022 m/s on average; 0.02 sits under seed 42's slowest 3 s window and
+  above every seed-44 window. A policy that creeps at exactly the gate covers
+  about 0.7 m, near the [HALT_FLOOR](#halt_floor).
+
+**Re-measure if:** the Hold timing, gait or walk speed of LocomanipController on
+G1 changes, or the gate is used on another robot.
+
+**History:**
+- 2026-12-05 -- added, untrained. Live check
+  (`logs/locomanip-study/g1-credit-walk-gate-check`, 22 kg, seed 1001): s44
+  `model_1999` on the gated task (fresh rows) earns 0 on 94% of its steps once
+  walking is due
+  (0.950 mean before, 0.063 after), 11.62 stability for the episode against
+  about 25 ungated. The baseline earns 0 on 2% of its steps, all in the last
+  0.5 s before it tips over at 34.5-35.0 s (0.76 rad); none while walking.
 
 ## G1_MASS_GRID
 

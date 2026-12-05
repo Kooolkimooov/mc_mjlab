@@ -26,14 +26,13 @@ from evaluation.tmux_launch import (
   training_session,
 )
 
-from mc_mjlab.tasks.locomanip_study import CONTROL_TASK_ID, G1_CREDIT_TASK_ID, TASK_IDS
-from mc_mjlab.tasks.locomanip_study.config import G1_CREDIT
+from mc_mjlab.tasks.locomanip_study import CONTROL_TASK_ID, G1_TASK_IDS, TASK_IDS
 
 EVALUATION_ITERATIONS = (*range(200, 2000, 200), 1999)
 FINAL_ITERATION = EVALUATION_ITERATIONS[-1]
 
 #: Study robot to its trainable variants, the first being the default.
-VARIANTS = {"HRP5P": TASK_IDS, "G1": {G1_CREDIT.suffix: G1_CREDIT_TASK_ID}}
+VARIANTS = {"HRP5P": TASK_IDS, "G1": G1_TASK_IDS}
 #: Robots validated against a control checkpoint; the rest against zero residual.
 REFERENCE_TASKS = {"HRP5P": CONTROL_TASK_ID}
 

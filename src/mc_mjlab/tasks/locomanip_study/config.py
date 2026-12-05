@@ -17,6 +17,7 @@ from mc_mjlab.tasks.locomanip.locomanip_ppo_cfg import locomanip_ppo_cfg
 from mc_mjlab.tasks.locomanip.locomanip_residual_env_cfg import (
   locomanip_residual_env_cfg,
 )
+from mc_mjlab.tasks.locomanip.mdp import rewards as locomanip_rewards
 from mc_mjlab.tasks.locomanip.mdp.accessors import ACTION_NAME
 from mc_mjlab.tasks.locomanip.mdp.events import mass_alpha_range
 from mc_mjlab.tasks.locomanip.profiles import HRP5P, LocomanipProfile
@@ -39,6 +40,15 @@ CREDIT_MASS_RANGE_KG = (550.0, 800.0)
 
 
 @dataclass(frozen=True)
+class WalkGate:
+  """The Hold-phase walk the stability reward is paid for."""
+
+  min_speed_m_s: float
+  window_s: float
+  onset_s: float
+
+
+@dataclass(frozen=True)
 class StudySpec:
   """One change to the control: residual joints, grouping, history or credit."""
 
@@ -49,6 +59,7 @@ class StudySpec:
   cart_mass_range_kg: tuple[float, float] | None = None
   gamma: float | None = None
   fixed_std: float | None = None
+  walk_gate: WalkGate | None = None
 
 
 CONTROL = StudySpec("control")
@@ -69,6 +80,10 @@ SPECS = (CONTROL, ARMS_WAIST, COORDINATED, HISTORY_10, HISTORY_20, CREDIT)
 G1_CREDIT_MASS_RANGE_KG = (19.0, 27.5)
 # The credit bundle on G1, nothing else changed. docs/locomanip-study-plan.md#g1_credit
 G1_CREDIT = replace(CREDIT, cart_mass_range_kg=G1_CREDIT_MASS_RANGE_KG)
+# Seeds 44 and 45 stood still for stability. docs/locomanip-study-plan.md#g1_walk_gate
+G1_WALK_GATE = WalkGate(min_speed_m_s=0.02, window_s=3.0, onset_s=2.8)
+G1_CREDIT_WALK = replace(G1_CREDIT, suffix="credit-walk", walk_gate=G1_WALK_GATE)
+G1_SPECS = (G1_CREDIT, G1_CREDIT_WALK)
 
 
 def study_cfg(
@@ -82,6 +97,8 @@ def study_cfg(
     _narrow_residual(cfg, spec)
   if spec.cart_mass_range_kg is not None:
     _narrow_payload(cfg, spec.cart_mass_range_kg)
+  if spec.walk_gate is not None:
+    _gate_stability(cfg, spec.walk_gate)
   return cfg
 
 
@@ -136,4 +153,19 @@ def _narrow_payload(
   alpha_range = mass_alpha_range(mass_range_kg, cart_nominal_mass_kg())
   cfg.events["cart_payload"] = replace(
     payload, params={**payload.params, "alpha_range": alpha_range}
+  )
+
+
+def _gate_stability(cfg: ManagerBasedRlEnvCfg, gate: WalkGate) -> None:
+  """Pay the stability reward during Hold only while the robot keeps walking."""
+  term = cfg.rewards["contact_dcm_stability"]
+  cfg.rewards["contact_dcm_stability"] = replace(
+    term,
+    func=locomanip_rewards.walking_contact_dcm_stability,
+    params={
+      **term.params,
+      "min_speed_m_s": gate.min_speed_m_s,
+      "window_s": gate.window_s,
+      "walk_onset_s": gate.onset_s,
+    },
   )

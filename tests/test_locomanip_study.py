@@ -25,15 +25,18 @@ from mc_mjlab.tasks.locomanip.locomanip_residual_env_cfg import (
 )
 from mc_mjlab.tasks.locomanip.mdp.accessors import ACTION_NAME
 from mc_mjlab.tasks.locomanip.mdp.events import mass_alpha_range
+from mc_mjlab.tasks.locomanip.mdp.rewards import walking_contact_dcm_stability
 from mc_mjlab.tasks.locomanip.profiles import G1, HRP5P, PROFILES
 from mc_mjlab.tasks.locomanip_study import (
   CONTROL_TASK_ID,
   G1_CREDIT_TASK_ID,
+  G1_TASK_IDS,
   TASK_IDS,
 )
 from mc_mjlab.tasks.locomanip_study.config import (
   CREDIT,
   G1_CREDIT,
+  G1_CREDIT_WALK,
   INSTANTANEOUS_TERMS,
   STUDY_GROUPS,
 )
@@ -170,6 +173,36 @@ def test_g1_credit_is_the_credit_bundle_on_the_g1_control() -> None:
   agent, hrp5p = _agent(G1_CREDIT_TASK_ID), _agent(TASK_IDS[CREDIT.suffix])
   assert agent.experiment_name == G1_CREDIT_TASK_ID
   assert replace(agent, experiment_name=hrp5p.experiment_name) == hrp5p
+
+
+def test_g1_credit_walk_gates_only_the_stability_reward() -> None:
+  credit = load_env_cfg(G1_CREDIT_TASK_ID)
+  variant = load_env_cfg(G1_TASK_IDS[G1_CREDIT_WALK.suffix])
+  assert variant.actions == credit.actions
+  assert variant.observations == credit.observations
+  assert variant.events == credit.events and variant.terminations == credit.terminations
+  gated, original = (cfg.rewards["contact_dcm_stability"] for cfg in (variant, credit))
+  assert {k: v for k, v in variant.rewards.items() if k != "contact_dcm_stability"} == {
+    k: v for k, v in credit.rewards.items() if k != "contact_dcm_stability"
+  }
+  gate = G1_CREDIT_WALK.walk_gate
+  assert gate is not None
+  assert gated.func is walking_contact_dcm_stability
+  assert gated.weight == original.weight
+  assert gated.params == {
+    **original.params,
+    "min_speed_m_s": gate.min_speed_m_s,
+    "window_s": gate.window_s,
+    "walk_onset_s": gate.onset_s,
+  }
+
+  # Nothing else pays, so a stall cannot buy reward the gate withholds.
+  paying = [name for name, term in variant.rewards.items() if term.weight > 0]
+  assert paying == ["contact_dcm_stability"]
+
+  agent = _agent(G1_TASK_IDS[G1_CREDIT_WALK.suffix])
+  base = _agent(G1_CREDIT_TASK_ID)
+  assert replace(agent, experiment_name=base.experiment_name) == base
 
 
 def test_other_variants_keep_the_shared_ppo_settings() -> None:
