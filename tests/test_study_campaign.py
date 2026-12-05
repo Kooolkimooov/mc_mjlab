@@ -93,10 +93,10 @@ def _queue(
 def test_seeds_run_in_order_each_in_its_own_directory(
   tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-  started = _queue(monkeypatch, tmp_path, ["a"] * 3, "--seed", "43", "44")
+  started = _queue(monkeypatch, tmp_path, ["a"] * 3, "--seed", "1234", "7")
   assert started == [
-    (43, tmp_path / "campaign-credit-s43"),
-    (44, tmp_path / "campaign-credit-s44"),
+    (1234, tmp_path / "campaign-credit-s1234"),
+    (7, tmp_path / "campaign-credit-s7"),
   ]
 
 
