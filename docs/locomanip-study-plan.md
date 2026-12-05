@@ -1536,6 +1536,13 @@ change), or the variant is trained.
   (s43 0.024). It fails criterion 6 alone; survival alone would have passed it.
   Training-time `Episode_Metrics/robot_displacement` splits by iteration 200:
   s42 and s43 1.1-1.9 m from then on, s44 0.10-0.81 m.
+- 2026-12-05 -- seed 45 (`campaign-g1-credit-s45`, exploratory, see
+  Amendments), `model_1999`: completion gain +0.571 [0.546, 0.596]; combined
+  failures reference 274, candidate 0; no timeouts. It shuffles: 394 of 480
+  completions halted, median 0.55 m (0.17-1.00 m, per-mass medians 0.48-0.63 m,
+  ratio 0.243) against the reference's 2.40 m; median `forward_cart_lag` 0.969.
+  Fails criterion 6. Training-time displacement, 200-iteration means: 0.96,
+  0.72, 0.32, then 0.43-0.87 m. Two of four G1 seeds pass criterion 6.
 
 ## G1_MASS_GRID
 
