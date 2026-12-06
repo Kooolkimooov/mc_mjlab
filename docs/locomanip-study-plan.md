@@ -1602,6 +1602,13 @@ G1 changes, or the gate is used on another robot.
   (0.950 mean before, 0.063 after), 11.62 stability for the episode against
   about 25 ungated. The baseline earns 0 on 2% of its steps, all in the last
   0.5 s before it tips over at 34.5-35.0 s (0.76 rad); none while walking.
+- 2026-12-06 -- seed 44 trained on the gate (`campaign-g1-credit-walk-s44`, about
+  7 h, then 1 h 50 min to validate `model_1999`): completion gain +0.560 [0.535,
+  0.585]; combined failures per 480, reference 270, candidate 1 (29.5 kg). It
+  walks: 0 halted, completions 1.08-1.63 m, per-mass medians 1.28-1.43 m against
+  the reference's 2.40 m (ratio 0.560), where ungated s44 stood at 0.03 m.
+  Criterion 6 passes. Training-time displacement, 200-iteration means: 1.20, 1.80,
+  then 1.50-1.67 m, never the ungated s44's drop below 0.81 m.
 
 ## G1_MASS_GRID
 
