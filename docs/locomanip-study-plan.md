@@ -1609,6 +1609,17 @@ G1 changes, or the gate is used on another robot.
   the reference's 2.40 m (ratio 0.560), where ungated s44 stood at 0.03 m.
   Criterion 6 passes. Training-time displacement, 200-iteration means: 1.20, 1.80,
   then 1.50-1.67 m, never the ungated s44's drop below 0.81 m.
+- 2026-12-07 -- seeds 45 and 42 on the gate (`campaign-g1-credit-walk-s45`,
+  `-s42`, about 7 h each plus 1 h 50 min validating `model_1999`). Completion
+  gain, 95% interval: s45 +0.546 [0.519, 0.573], s42 +0.563 [0.535, 0.590].
+  Combined failures per 480, reference / candidate: s45 269 / 7, two of them the
+  seed 1001 28 kg repeat 2 draw failing to start in both arms; s42 275 / 5, one a
+  start failure on that draw, four at 31 kg. No timeouts. Both walk: 0 halted;
+  s45 completions 1.30-1.68 m, per-mass medians 1.38-1.57 m (ratio 0.605),
+  where ungated s45 crept 0.55 m; s42 1.00-1.51 m, medians 1.18-1.37 m (ratio
+  0.522), where ungated s42 walked a median 1.45 m with 16 halted. Training-time
+  displacement, 200-iteration means: s45 1.41-1.89 m, s42 1.08-1.60 m. Three of
+  three gated seeds pass criterion 6, against two of four ungated.
 
 ## G1_MASS_GRID
 
