@@ -1617,7 +1617,8 @@ G1 changes, or the gate is used on another robot.
   start failure on that draw, four at 31 kg. No timeouts. Both walk: 0 halted;
   s45 completions 1.30-1.68 m, per-mass medians 1.38-1.57 m (ratio 0.605),
   where ungated s45 crept 0.55 m; s42 1.00-1.51 m, medians 1.18-1.37 m (ratio
-  0.522), where ungated s42 walked a median 1.45 m with 16 halted. Training-time
+  0.522), where ungated s42 walked a median 1.45 m, also 0 halted
+  (`rescored-report.json`; its 16 were at the old 0.5 floor). Training-time
   displacement, 200-iteration means: s45 1.41-1.89 m, s42 1.08-1.60 m. Three of
   three gated seeds pass criterion 6, against two of four ungated.
 
