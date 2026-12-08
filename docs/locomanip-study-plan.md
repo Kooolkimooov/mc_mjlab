@@ -1621,6 +1621,14 @@ G1 changes, or the gate is used on another robot.
   (`rescored-report.json`; its 16 were at the old 0.5 floor). Training-time
   displacement, 200-iteration means: s45 1.41-1.89 m, s42 1.08-1.60 m. Three of
   three gated seeds pass criterion 6, against two of four ungated.
+- 2026-12-08 -- seed 43 on the gate (`campaign-g1-credit-walk-s43`, 9 h 28 min
+  to train and validate `model_1999`): completion gain +0.575 [0.550, 0.600];
+  combined failures per 480, reference 276, candidate 0; no timeouts, worker or
+  controller start failures. It walks: 0 halted, completions 0.89-1.50 m,
+  per-mass medians 1.06-1.40 m against the reference's 2.40 m (ratio 0.557),
+  where ungated s43 walked medians 1.10-1.43 m (ratio 0.509). Training-time
+  displacement, 200-iteration means: 1.03-1.47 m. Four of four gated seeds pass
+  criterion 6, against two of four ungated.
 
 ## G1_MASS_GRID
 
