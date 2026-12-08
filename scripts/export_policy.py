@@ -1,4 +1,4 @@
-"""Export a residual checkpoint for mc_rtc deployment: ONNX actor, deploy manifest and reference trace."""
+"""Export a residual checkpoint for mc_rtc deployment: ONNX actor, manifest, C++ header and trace."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ import mujoco
 import numpy as np
 import onnx
 import torch
+from deploy_header import HEADER_FILE, cpp_header
 from evaluation.rollout import managed_env
 from mjlab.rl import RslRlVecEnvWrapper
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg, load_runner_cls
@@ -25,7 +26,7 @@ from mc_mjlab.actions.mc_rtc_residual_action import (
   McRtcResidualActionCfg,
 )
 
-FORMAT_VERSION = 2
+FORMAT_VERSION = 3
 MODEL_FILE = "policy.onnx"
 ACTION_NAME = "mc_rtc_residual"
 ACTOR_GROUP = "actor"
@@ -53,7 +54,7 @@ DATASTORE_SCALARS = {
 
 
 def main() -> None:
-  """Write policy.onnx, deploy.json and trace.json for one checkpoint."""
+  """Write policy.onnx, deploy.json, deploy.h and trace.json for one checkpoint."""
   args = _parse_args()
   args.out.mkdir(parents=True, exist_ok=True)
   model = args.out / MODEL_FILE
@@ -77,10 +78,13 @@ def main() -> None:
   trace["reference_max_abs_error"] = error
   manifest["model"] = {"file": MODEL_FILE, "sha256": _sha256(model)}
 
-  _write_json(args.out / "deploy.json", manifest, indent=1)
+  deploy = args.out / "deploy.json"
+  _write_json(deploy, manifest, indent=1)
+  (args.out / HEADER_FILE).write_text(cpp_header(manifest, _sha256(deploy)))
   _write_json(args.out / "trace.json", trace)
+  steps = len(trace["actions"])
   print(
-    f"wrote {args.out}: {MODEL_FILE}, deploy.json, trace.json ({len(trace['actions'])} steps)"
+    f"wrote {args.out}: {MODEL_FILE}, deploy.json, {HEADER_FILE}, trace.json ({steps} steps)"
   )
   print(f"ONNX vs runner policy: max |error| {error:.3g}")
 
