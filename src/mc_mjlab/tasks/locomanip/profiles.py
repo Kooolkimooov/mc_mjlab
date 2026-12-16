@@ -57,8 +57,8 @@ G1 = LocomanipProfile(
   cart_init_x=0.75,
   # The rubber hand is a geom of the wrist-yaw body, not a body of its own.
   hand_bodies={"left": "left_wrist_yaw_link", "right": "right_wrist_yaw_link"},
-  # HRP5P's band scaled by the edges' ratio, 22.3 / 650 kg. docs/locomanip.md#g1
-  cart_mass_range_kg=(13.5, 31.0),
+  # HRP5P's band scaled by the edges' ratio, 20.9 / 650 kg. docs/locomanip.md#g1
+  cart_mass_range_kg=(13.0, 29.0),
   episode_length_s=41.14,
   real_force_sensors=False,
 )

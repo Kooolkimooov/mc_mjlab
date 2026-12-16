@@ -1495,13 +1495,14 @@ which replaces every expectation above with a measurement.
 
 **Current:** `G1_CREDIT` in `locomanip_study/config.py` is `CREDIT` on the G1
 profile with only its payload band changed, `G1_CREDIT_MASS_RANGE_KG =
-(19.0, 27.5)`: HRP5P's 550-800 kg scaled by the ratio of the zero-residual 50%
-edges, 22.3 / 650 kg (18.9-27.4, rounded to 0.5 kg). Gamma 0.999, fixed std
+(17.5, 25.5)`: HRP5P's 550-800 kg scaled by the ratio of the zero-residual 50%
+edges, 20.9 / 650 kg (17.7-25.7, rounded to 0.5 kg). Gamma 0.999, fixed std
 0.15, the flat law, rewards, observations, hardware-derived residual scales and
 every other PPO setting are the HRP5P credit run's. On the measured G1 edge
-(docs/locomanip.md#g1) the band runs from full completion (20 kg) to none
+(docs/locomanip.md#g1) the band runs from full completion (17 kg) to none
 (24 kg and up), as 550-800 kg does on HRP5P's 600-700 kg transition. Its task is
-`Mc-Mjlab-Locomanip-Study-Locomanipcontroller-Lmc-G1-Credit`, registered alone.
+`Mc-Mjlab-Locomanip-Study-Locomanipcontroller-52A2258-Lmc-G1-37.4Kg-Credit`,
+registered alone.
 
 The coordinator runs it with `--robot G1`, which defaults the variant to
 `credit` and refuses `--reference`: there is no G1 control run, so no
@@ -1549,11 +1550,14 @@ change), or the variant is trained.
   ratio 0.243) against the reference's 2.40 m; median `forward_cart_lag` 0.969.
   Fails criterion 6. Training-time displacement, 200-iteration means: 0.96,
   0.72, 0.32, then 0.43-0.87 m. Two of four G1 seeds pass criterion 6.
+- 2026-12-16 -- band moved from 19-27.5 to 17.5-25.5 kg with the edge, on
+  controller `52a2258` and the 37.4 kg robot. Every campaign above trained on
+  19-27.5 kg, `b18d036` and 33.34 kg, so none compares with a run after it.
 
 ## G1_WALK_GATE
 
 **Current:** `G1_CREDIT_WALK` (`credit-walk`, task
-`Mc-Mjlab-Locomanip-Study-Locomanipcontroller-Lmc-G1-Credit-Walk`) is
+`Mc-Mjlab-Locomanip-Study-Locomanipcontroller-52A2258-Lmc-G1-37.4Kg-Credit-Walk`) is
 [G1_CREDIT](#g1_credit) with one change: `contact_dcm_stability` becomes
 `walking_contact_dcm_stability`, the same score multiplied by a 0/1 gate. The
 gate is 0 when both hands are in Hold, the Hold has lasted `onset_s` (2.8 s)
@@ -1629,6 +1633,10 @@ G1 changes, or the gate is used on another robot.
   where ungated s43 walked medians 1.10-1.43 m (ratio 0.509). Training-time
   displacement, 200-iteration means: 1.03-1.47 m. Four of four gated seeds pass
   criterion 6, against two of four ungated.
+- 2026-12-16 -- gate re-checked on controller `52a2258` at 37.4 kg and kept: zero
+  residual, 14/17/20/22 kg, seed 1001, four fresh draws each. Over the 11 completed
+  runs the slowest 3 s window after Hold + 5.8 s is 0.035-0.046 m/s, so none of
+  their steps falls under 0.02. Hold still starts at 4.52 s and lasts 33.1 s.
 
 ## G1_MASS_GRID
 
@@ -1662,6 +1670,9 @@ three axes; older files rescore with the HRP5P defaults.
 - 2026-12-03 -- added with the G1 coordinator mode, warm-up 20 kg (4/4 at 20 kg,
   7/8 and 6/8 at 21 kg on the two builds). Same day: 17 kg after validation-200
   came back `not_measured` on 4 fallen warm-ups.
+- 2026-12-16 -- kept when the edge fell to 20.9 kg (docs/locomanip.md#g1): the
+  20-28 kg transition axis still starts near full completion (14/16 at 20 kg), and
+  17 kg, the warm-up, still completes 16/16.
 
 ## find_reference
 

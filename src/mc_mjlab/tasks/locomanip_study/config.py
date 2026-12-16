@@ -76,8 +76,8 @@ CREDIT = StudySpec(
 )
 SPECS = (CONTROL, ARMS_WAIST, COORDINATED, HISTORY_10, HISTORY_20, CREDIT)
 
-#: G1's credit band: HRP5P's scaled by the edges' ratio, 22.3 / 650 kg.
-G1_CREDIT_MASS_RANGE_KG = (19.0, 27.5)
+#: G1's credit band: HRP5P's scaled by the edges' ratio, 20.9 / 650 kg.
+G1_CREDIT_MASS_RANGE_KG = (17.5, 25.5)
 # The credit bundle on G1, nothing else changed. docs/locomanip-study-plan.md#g1_credit
 G1_CREDIT = replace(CREDIT, cart_mass_range_kg=G1_CREDIT_MASS_RANGE_KG)
 # Seeds 44 and 45 stood still for stability. docs/locomanip-study-plan.md#g1_walk_gate

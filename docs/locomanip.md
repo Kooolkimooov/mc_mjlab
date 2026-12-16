@@ -208,8 +208,7 @@ node creation, subscription setup, and spinning.
 
 **Current:** the `G1` profile drives MainRobot `LMC/G1_37.4kg`
 (docs/robots.md#g1_weighed_module_name) through the controller's
-`mc_mjlab-g1-setup` branch; every measurement below is from the 33.34 kg `LMC/G1`
-it drove until 2026-12-16. The branch carries the module,
+`mc_mjlab-g1-setup` branch. The branch carries the module,
 `etc/robots/g1_29dof_rev_1_0.yaml` and the `TorqueFeedforward` walking fix that
 needs [GetPDGains](coupling.md#getpdgains). Install that YAML as
 `lib/mc_controller/LocomanipController/g1_29dof_rev_1_0.yaml` beside the other
@@ -228,7 +227,44 @@ already at 0.95 m. Every HRP5P checkpoint trained before it recorded the
 `mc_mjlab-setup` configuration, so the provenance check rejects them under a
 G1 build, and HRP5P and G1 results from different builds are not comparable.
 
-Zero-residual completion against payload, `Lmc-G1-Position-Residual` with the
+Zero-residual completion against payload on the current robot and controller, the
+credit-walk task with the residual zeroed, `cart_push_friction = 0.05`,
+`run_study_conditions` fresh rows, seeds 1001 and 1002, 8 encoder-bias draws each,
+2026-12-16. The `b18d036` column pools the nine archived G1 reference arms on the
+same conditions:
+
+| kg | `b18d036`, 33 kg | `28cfcfa`, 33 kg | `52a2258`, 33 kg | `52a2258`, 37.4 kg |
+| --- | ---: | ---: | ---: | ---: |
+| 14 | 144/144 | 16/16 | 16/16 | 16/16 |
+| 15.5 | 144/144 | 16/16 | 16/16 | 16/16 |
+| 17 | 144/144 | 16/16 | 16/16 | 16/16 |
+| 18.5 | 144/144 | 15/16 | 15/16 | 15/16 |
+| 20 | 135/144 | 16/16 | 15/16 | 14/16 |
+| 21 | 112/144 | 11/16 | 6/16 | 7/16 |
+| 22 | 76/144 | 4/16 | 1/16 | 2/16 |
+| 23 | 32/144 | 1/16 | 0/16 | 1/16 |
+| 24-31 | 0/1008 | 0/112 | 0/112 | 0/112 |
+| 50% edge | 22.1 | 21.4 | 20.8 | 20.9 |
+
+`52a2258` rebuilds both axes of the horizontal feedforward from the distributed
+ZMP; `28cfcfa` (branch `mc_mjlab-g1-setup-ffy`) only world Y. Over 20-23 kg
+`52a2258` completes 0.156 [0.062, 0.250] less than `28cfcfa` at 33 kg, and the
+robot's weight moves it by +0.031 [-0.078, 0.141]. Every completion still ends at
+39.14 s. At 14 kg the median walk is 2.37, 2.27, 2.18 and 2.17 m across the columns.
+
+`cart_mass_range_kg = (13.0, 29.0)` and the credit band
+([G1_CREDIT](locomanip-study-plan.md#g1_credit)) are HRP5P's bands scaled by the
+ratio of the two 50% edges, 20.9 kg against HRP5P's ~650 kg (completes to
+~600, none from ~700, #cart_mass_range_kg): 400-900 becomes 12.9-28.9, rounded
+to 0.5 kg. `episode_length_s = 41.14` is the 39.14 s completion plus HRP5P's
+2 s margin (#EPISODE_LENGTH_S).
+
+The simulation starts the pelvis at the module's 0.76 m and hands that pose to the
+controller at every reset, which overrides the 0.7515 m `init_pos` the controller
+has set since `8fb83bf`. Starting at 0.7515 m instead completes 53 of 144 against
+56 (14-26 kg; over 20-23 kg -0.047 [-0.141, 0.047]), so it was left alone.
+
+The first G1 sweep, at 33.34 kg: `Lmc-G1-Position-Residual` with the
 residual zeroed, `cart_push_friction = 0.05`, `run_study_conditions` fresh rows,
 seed 1001, encoder-bias draws on, 2026-12-03, on two controller builds: `dfe534f`
 (installed 2026-12-02 17:12) and `b18d036` (installed 2026-12-03 14:35, which
@@ -241,24 +277,19 @@ bounds the feedforward command by the joint limits):
 
 The 50% edge interpolates to 22.3 kg on `dfe534f` and 22.0 kg on `b18d036`, one
 completion apart at 21 and at 22 kg out of eight: within the sampling noise, so
-the bands below stand. On both builds every completion raised `Locomanip::complete`
+the bands of the time, 13.5-31 and 19-27.5 kg, stood. On both builds every completion raised `Locomanip::complete`
 at 39.14 s, whatever the mass, after 2.15-2.60 m of walking, and every failure is
 a backward fall in Hold (phase 4/4), at 10.7-16.4 s on `dfe534f` bar one at 23.0 s
 and at 10.7-18.9 s on `b18d036` bar one at 31.0 s, as walking starts: the robot
 walks into a cart it cannot move. mc_mujoco puts the same edge at
 21.00-21.25 kg (LocomanipController README, `b18d036`).
 
-`cart_mass_range_kg = (13.5, 31.0)` and the credit band
-([G1_CREDIT](locomanip-study-plan.md#g1_credit)) are HRP5P's bands scaled by the
-ratio of the two 50% edges, 22.3 kg against HRP5P's ~650 kg (completes to
-~600, none from ~700, #cart_mass_range_kg): 400-900 becomes 13.7-30.9, rounded
-to 0.5 kg. `episode_length_s = 41.14` is the 39.14 s completion plus HRP5P's
-2 s margin (#EPISODE_LENGTH_S).
-
-**Re-measure if:** the controller is rebuilt past `b18d036`, the G1 gait or
+**Re-measure if:** the controller is rebuilt past `52a2258`, the robot's weight, the G1 gait or
 `TorqueFeedforward` settings change, or `cart_push_friction` moves.
 
 **History:**
+- 2026-12-16 -- re-swept on `28cfcfa` and `52a2258`, then at 37.4 kg. The edge fell
+  from 22.3 to 20.9 kg and both bands moved with it, from 13.5-31 and 19-27.5 kg.
 - 2026-12-03 -- added with the G1 port; the `dfe534f` sweep set both bands, and
   the `b18d036` re-sweep the same day left them unchanged.
 
