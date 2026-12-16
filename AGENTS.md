@@ -434,6 +434,13 @@ Cross-cutting invariants:
   that dir first. `ROS.so` still being *mapped* is fine (the loader dlopens
   every plugin-path .so during discovery); only initialization spawns the
   corrupting threads.
+- A `SLAM` observer in the installed controller YAML kills the worker at its
+  first reset: `SLAMObserver` never joins its ROS spinner thread, so destroying
+  the controller calls `std::terminate`. It shows up as every worker timing
+  out one `controller_timeout_ms` after another, not as a crash message.
+  `LogisticController_ismpc` still lists it in the 2026-11-27 install; the crash
+  was last reproduced 2026-11-17.
+  docs/process-workers.md#slamobserver
 - mc_rtc can wedge *permanently inside* `reset()` of a controller whose MPC
   has collapsed (observed in training: worker unresponsive, no output, no
   crash), and `run()` can keep returning True after `[error] MPC result is

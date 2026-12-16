@@ -35,6 +35,10 @@ from mc_mjlab.robots.pd_gains import (
 if TYPE_CHECKING:
   from mjlab.envs import ManagerBasedRlEnv
 
+# Idle intra-op threads spin-wait and take CPU from the controller workers.
+# docs/controller-profiling.md#torch_cpu_threads
+TORCH_CPU_THREADS = 1
+
 
 @dataclass(kw_only=True)
 class McRtcResidualActionCfg(BaseActionCfg):
@@ -551,6 +555,7 @@ class McRtcResidualActionBase(BaseAction):
       else max(1, (os.cpu_count() or 1) - 2),
     )
 
+    torch.set_num_threads(TORCH_CPU_THREADS)
     self._manager = native.ControllersManager(
       cfg.mc_rtc_config_path,
       self.num_envs,

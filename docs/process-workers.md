@@ -155,6 +155,42 @@ shutdown scheduling changes.
 - Reproduction and raw results:
   `/tmp/mc-mjlab-exit-probe-UKYDX4/probe.py` and `results.json`.
 
+## SLAMObserver
+
+**Current:** every `LogisticController_ismpc` worker aborts at its first
+controller reset. The installed
+`~/workspace/install/lib/mc_controller/etc/LogisticController_ismpc.yaml`
+(dated 2026-11-12) lists a `SLAM` observer in `ObserverPipelines`;
+`mc_state_observation::SLAMObserver` starts a ROS spinner `std::thread` when it
+is configured and has no destructor that joins it. `MCGlobalController::reset()`
+destroys the controller, the joinable thread's destructor calls
+`std::terminate`, and the worker dies with SIGABRT
+(`terminate called without an active exception`). The manager sees no reply,
+waits one `controller_timeout_ms` per dead worker in turn, then respawns them
+at the next episode reset. LocomanipController's pipeline has no such observer
+and resets normally.
+
+The same observer is why these workers load `librclcpp` and `libfastdds`,
+which is the ROS-threads-in-a-controller-process hazard `AGENTS.md` describes
+for the autoload plugin, reached by a different route.
+
+**Re-measure if:** the installed controller YAML drops the `SLAM` observer,
+`SLAMObserver` gains a joining destructor, or the workspace is rebuilt.
+
+**History:**
+- 2026-11-17 — two environments, two workers, 15000 ms timeout, residual
+  balance position task: `env.reset()` then one step took 30.4 s and logged
+  both workers `timed out`; without the `env.reset()` three steps took 0.2 s.
+  Reproduced identically from the main checkout at `1212cec`. At 256
+  environments and 64 workers, 49 workers were zombies ten minutes in.
+  Backtrace from a core: `std::terminate` ←
+  `mc_state_observation::SLAMObserver::~SLAMObserver` ←
+  `mc_control::MCController::~MCController` ←
+  `LogisticController<Walking_controller>::~LogisticController` ←
+  `mc_control::MCGlobalController::reset` ← `ControllerInstance::reset`.
+- 2026-12-16 — the installed YAML, now dated 2026-11-27, still lists the
+  observer. The crash itself was not re-tested on that install.
+
 ## OutputGuard
 
 **Current:** the worker constructs one process-wide RAII `dup2` guard of fds 1

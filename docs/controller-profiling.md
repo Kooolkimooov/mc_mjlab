@@ -73,9 +73,8 @@ bundled `libgomp.so.1`: 89.55% combined. This is on-CPU barrier waiting, not
 89.55% of total training elapsed time. Workers account for most aggregate CPU
 time in this capture.
 
-A useful next experiment is a matched run with reduced PyTorch/OpenMP CPU
-threading, measuring rollout time and worker utilization. No such experiment
-was performed here, so a speedup or its magnitude is not established. The
+The matched experiment this section asked for has been run: see
+[TORCH_CPU_THREADS](#torch_cpu_threads). The
 trainer's Python/CUDA ancestry is mostly absent from the recovered call stacks;
 its leaf symbols remain available, but this capture cannot locate every
 barrier's originating Python operation.
@@ -84,6 +83,120 @@ barrier's originating Python operation.
 placement, worker count or rollout operations change.
 
 **History:** 2026-09-14 — identified from the same 58,184-sample capture.
+2026-11-17 — the spin-waiting was confirmed as a throughput cost and removed by
+`TORCH_CPU_THREADS`.
+
+## TORCH_CPU_THREADS
+
+**Current:** `1`, set with `torch.set_num_threads` in
+`McRtcResidualActionBase._start_controllers`, so training, play and every
+script that builds the action term get it. PyTorch otherwise starts 16 intra-op
+threads on this machine; between the few CPU tensor operations of a control
+tick they spin-wait at OpenMP barriers and take CPU time from the controller
+workers, which are the critical path.
+
+Real training, `Mc-Mjlab-Locomanip-Study-Locomanipcontroller-Hrp5P-Control`,
+256 environments, 64 workers, seed 42, five iterations of 64 steps, TensorBoard
+logger. Steps per second as rsl_rl prints them, per iteration:
+
+| arm | it 0 | it 1 | it 2 | it 3 | it 4 | wall for 5 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| default threads, run 1 | 820 | 1095 | 1097 | 1212 | 1301 | 75 s |
+| default threads, run 2 | 821 | 1090 | 1089 | 1177 | 1275 | 76 s |
+| `OMP_NUM_THREADS=1`, run 1 | 894 | 1236 | 1291 | 1342 | 1494 | 67 s |
+| `OMP_NUM_THREADS=1`, run 2 | 873 | 1234 | 1227 | 1355 | 1537 | 68 s |
+| this constant, run 1 | 909 | 1251 | 1234 | 1342 | 1481 | 67 s |
+| this constant, run 2 | 893 | 1224 | 1232 | 1335 | 1470 | 68 s |
+
+Over iterations 1-4 the default arms average 1167 steps/s, the environment
+variable 1340 and the constant 1321: about +13% to +15%. No worker or
+controller failure was logged in any arm.
+
+The mechanism is spin-waiting, not the thread count as such:
+`scripts/benchmark_control_tick.py` with 30 workers measured 1745 and 1732
+steps/s at one thread, 1701 and 1732 at two, 1715 and 1688 at four, and 1746
+and 1793 with all 16 threads under `OMP_WAIT_POLICY=passive`. One thread is the
+setting that needs no environment variable.
+
+**Re-measure if:** a task starts doing real CPU tensor work in the trainer
+process (a CPU policy, CPU-side observation processing), the PyTorch build
+changes its OpenMP runtime, or the machine changes.
+
+**History:**
+- 2026-11-17 — measured on the Ryzen 9 9950X3D / RTX 5080 box while two
+  held-out qualification jobs (8 controller workers, GPU shared) ran in the
+  background throughout, so absolute rates are low; arms were interleaved and
+  each repeated twice.
+- 2026-12-16 — re-measured with `scripts/benchmark_control_tick.py` on the same
+  box after the Ubuntu 24 move (Python 3.12.3, PyTorch 2.13.0+cu130), otherwise
+  idle: 256 environments, 64 workers, zero actions, 150 policy steps after 10 of
+  warmup, no reset in the window, `nice -n 10` on CPUs 0-14,16-30, five
+  interleaved repeats per arm. HRP5P control: 1812 steps/s at 16 threads, 2036
+  at one, paired gain +12.3% (95% CI ±3.3). G1 credit-walk: 2056 and 2389,
+  +16.3% (±7.1). One thread won all ten pairs. Median dispatch-to-collect
+  latency fell from 8.64 to 7.40 ms and from 7.42 to 6.12 ms. Real training was
+  not repeated; its PPO updates should dilute the gain.
+
+## benchmark_control_tick.py
+
+**Current:** `scripts/benchmark_control_tick.py` builds any registered task,
+steps it with zero actions and splits each control tick's wall time by phase:
+`collect_wait` (blocked on the workers), `dispatch`, `state_download`,
+`output_upload`, `sim_step` and the remainder. It synchronizes the GPU after
+`sim_step` so that phase owns its own GPU time; `--no-sync` drops that and
+moved total throughput by under 2% (1450/1431 synced against 1479/1453).
+
+At 256 environments, 64 workers, 16 PyTorch threads, Locomanip study control
+task, 60 measured policy steps after 10 of warmup, no reset in the window:
+
+| phase | ms per control tick | share |
+| --- | ---: | ---: |
+| `dispatch` | 5.76 | 34.2% |
+| other (managers, Python) | 3.58 | 21.3% |
+| `sim_step` (two substeps) | 3.30 | 19.6% |
+| `collect_wait` | 2.53 | 15.1% |
+| `state_download` | 1.44 | 8.5% |
+| `output_upload` | 0.22 | 1.3% |
+| total | 16.84 | 1520 steps/s |
+
+`dispatch` is not 64 slow sends: it is the main thread being preempted by the
+workers it has just woken. `dispatch` plus `collect_wait` stays near constant as
+the worker count changes, and the controller round (dispatch plus the
+dispatch-to-collect latency) is 12.6-16 ms of the tick in every arm. The
+simulation side fits inside that round, so the controllers set the tick.
+
+Worker count and pinning, same conditions, two rounds each, steps per second:
+
+| arm | round 1 | round 2 | `dispatch` ms | `collect_wait` ms |
+| --- | ---: | ---: | ---: | ---: |
+| 64 workers | 1444 | 1415 | 5.89 | 2.46 |
+| 32 workers | 1489 | 1455 | 3.85 | 4.48 |
+| 30 workers | 1472 | 1466 | 3.66 | 4.99 |
+| 16 workers | 1347 | 1332 | 1.84 | 9.35 |
+| 16 workers, pinned to CPUs 0-15 | 1287 | 1317 | 0.31 | 11.26 |
+| 32 workers, pinned to CPUs 0-31 | 1403 | 1367 | 1.08 | 7.61 |
+| 28 workers, pinned to 2-15,18-31 | 1370 | 1323 | 1.09 | 8.36 |
+| 64 workers, one PyTorch thread | 1681 | 1657 | 4.86 | 2.20 |
+| 30 workers, one PyTorch thread | 1764 | 1719 | 2.46 | 4.30 |
+
+The phase columns are round 1. Fewer workers than 64 is worth at most a few
+percent and pinning loses a few, so `NUM_WORKERS` was left alone. With 16
+pinned workers, 16 controllers each, the dispatch-to-collect latency was
+16.3 ms: about 1.0 ms per Locomanip controller step under this background
+load, against the 0.41 ms measured for `LogisticController_ismpc` in
+[controller-timing.md](controller-timing.md#controller_timeout_ms). At that
+cost 256 controllers need about 16 ms of 16-core time per tick, so the pool is
+near the machine's ceiling and the remaining lever is the controller's own
+cost.
+
+**Re-measure if:** the machine is idle (every number here was taken beside two
+qualification jobs), the controller, worker count or environment count
+changes, or the IPC wake-up path changes.
+
+**History:**
+- 2026-11-17 — added; all runs on the Ryzen 9 9950X3D / RTX 5080 box with two
+  held-out qualification jobs (8 controller workers, GPU shared) in the
+  background.
 
 ## Profiling artifacts
 
