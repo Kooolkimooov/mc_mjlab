@@ -35,3 +35,12 @@ def get_controller_name(path: Path) -> str:
       "following lines) is not supported; write `Enabled: [name, ...]`."
     )
   return value
+
+
+def get_controller_commit(path: Path) -> str:
+  """The config's ``ControllerCommit``, or an empty string where it names none."""
+  try:
+    value = read_config_key(path, "ControllerCommit")
+  except ValueError:
+    return ""
+  return value.strip("\"'")

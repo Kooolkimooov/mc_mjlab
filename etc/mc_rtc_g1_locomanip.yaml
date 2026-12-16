@@ -1,5 +1,7 @@
 MainRobot: LMC/G1_37.4kg
 Enabled: LocomanipController
+# Names the controller build in the task ids; mc_rtc ignores it. docs/locomanip.md#controllercommit
+ControllerCommit: "52a2258"
 Timestep: 0.002
 GUIServer:
   Enable: false

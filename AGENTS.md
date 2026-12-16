@@ -64,7 +64,7 @@ uv run list-envs                                 # task ids (ours + mjlab's)
 uv run describe <TaskID>                         # configuration only; no env/workers
 uv run describe <TaskID> --play --full --format json > task.json
 uv run describe <TaskID> --env.scene.num-envs 8 --agent.algorithm.learning-rate 0.0003
-# Ids are Mc-Mjlab-<task dir>-<Enabled>-<MainRobot>-<control suffix>,
+# Ids are Mc-Mjlab-<task dir>-<Enabled>[-<ControllerCommit>]-<MainRobot>-<control suffix>,
 # built by tasks/naming.py, which reads Enabled/MainRobot from
 # etc/mc_rtc.yaml and then `.title().replace("_", "-")`s the whole string -- so
 # LogisticController_ismpc/HRP5P become Logisticcontroller-Ismpc/Hrp5P, not the

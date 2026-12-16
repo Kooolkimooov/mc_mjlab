@@ -262,6 +262,26 @@ to 0.5 kg. `episode_length_s = 41.14` is the 39.14 s completion plus HRP5P's
 - 2026-12-03 -- added with the G1 port; the `dfe534f` sweep set both bands, and
   the `b18d036` re-sweep the same day left them unchanged.
 
+## ControllerCommit
+
+**Current:** `"52a2258"` in `etc/mc_rtc_g1_locomanip.yaml`, the LocomanipController
+commit the G1 tasks run on: "reconstruct G1 horizontal feedforward from the
+distributed ZMP". `get_task_name` puts it after the controller in every G1
+locomanip id (`Locomanipcontroller-52A2258-Lmc-G1-37.4Kg`, upper-cased with the rest
+of the id), so runs on different base controllers get different experiment names
+and automatic resume cannot cross them. mc_rtc ignores the key. Configs without it
+keep their ids.
+
+It is a label written by hand, not a check: nothing compares it with the installed
+build. The checkpoint's controller provenance does that, by hash. Set it to the new
+commit whenever the controller is rebuilt for a training run.
+
+**Re-measure if:** LocomanipController is rebuilt from another commit.
+
+**History:**
+- 2026-12-16 -- added at `52a2258`. The archived G1 campaigns ran on `b18d036`,
+  under ids without a commit.
+
 ## cart_init_x
 
 **Current:** per robot, on `profiles.LocomanipProfile` -- `0.90` m for HRP5P and
