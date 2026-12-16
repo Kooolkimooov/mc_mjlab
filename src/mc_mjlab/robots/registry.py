@@ -83,6 +83,14 @@ ROBOTS: dict[str, RobotSpec] = {
     pd_gains_path=g1_constants.G1_PD_GAINS_PATH,
     names_collision_geoms=True,
   ),
+  # The wrapper at the lab robot's weight; the simulated links scale with it.
+  "LMC/G1_37.4kg": RobotSpec(
+    cfg_fn=g1_constants.get_weighed_robot_cfg,
+    get_actuated_joints=g1_constants.get_actuated_joints,
+    get_residual_joints=g1_constants.get_residual_joints,
+    pd_gains_path=g1_constants.G1_PD_GAINS_PATH,
+    names_collision_geoms=True,
+  ),
 }
 
 

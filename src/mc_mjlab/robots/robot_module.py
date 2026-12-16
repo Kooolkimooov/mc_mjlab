@@ -47,6 +47,11 @@ def get_residual_joints(
   )
 
 
+def get_total_mass(name: str) -> float:
+  """The module's whole-body mass in kg."""
+  return sum(body.inertia().mass() for body in get_robot_module(name).mb.bodies())
+
+
 def get_default_root_position(name: str) -> tuple[float, float, float]:
   """Floating-base ``(x, y, z)`` from the module's default attitude."""
   x, y, z = (float(v) for v in get_robot_module(name).default_attitude()[-3:])

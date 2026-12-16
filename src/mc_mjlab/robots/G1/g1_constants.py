@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 import mujoco
@@ -29,6 +30,8 @@ from mc_mjlab.robots.sensors import add_locomotion_sensors
 # mc_g1's default G1, the 29-DoF rev 1.0. LocomanipController's LMC/G1 wraps it
 # only to declare fake force sensors, without which it does not build. docs/robots.md#g1
 G1_MC_RTC_MODULE_NAME = "G1"
+# LMC/G1 with its links scaled to the lab robot's weight. docs/robots.md#g1_weighed_module_name
+G1_WEIGHED_MODULE_NAME = "LMC/G1_37.4kg"
 G1_MODEL = "g1_29dof_rev_1_0"
 G1_MC_RTC_ASSETS_DIR = MC_MUJOCO_SHARE_DIR / "g1"
 G1_XML: Path = Path(__file__).parent / "xmls" / f"{G1_MODEL}.xml"
@@ -77,6 +80,13 @@ def get_spec() -> mujoco.MjSpec:
   return spec
 
 
+def get_weighed_spec() -> mujoco.MjSpec:
+  """The G1 spec at the weighed module's total mass."""
+  spec = get_spec()
+  _scale_links(spec, mc_rtc.get_total_mass(G1_WEIGHED_MODULE_NAME))
+  return spec
+
+
 def _name_foot_spheres(spec: mujoco.MjSpec) -> None:
   """Name each foot's corner spheres ``<side>_foot_collision_<i>``."""
   for body_name, stem in G1_FOOT_BODIES.items():
@@ -108,6 +118,20 @@ def _add_force_sensors(spec: mujoco.MjSpec) -> None:
       )
 
 
+def _scale_links(spec: mujoco.MjSpec, total_kg: float) -> None:
+  """Scale every link's mass and inertia alike, which keeps every center of mass."""
+  links = [body for body in spec.bodies if body.name != "world"]
+  if not all(body.explicitinertial for body in links):
+    raise ValueError(
+      "a G1 link takes its inertia from its geoms; scaling would miss it"
+    )
+
+  scale = total_kg / sum(body.mass for body in links)
+  for body in links:
+    body.mass *= scale
+    body.inertia = body.inertia * scale
+
+
 # Joint tables.
 
 
@@ -137,9 +161,14 @@ G1_FOOT_COLLISION_EXPR = r"^(left|right)_foot_collision_\d$"
 G1_COLLISION = G1_FULL_COLLISION
 
 
-def get_robot_cfg() -> EntityCfg:
+def get_weighed_robot_cfg() -> EntityCfg:
+  """Return a fresh EntityCfg of the G1 at the lab robot's weight."""
+  return get_robot_cfg(get_weighed_spec)
+
+
+def get_robot_cfg(spec_fn: Callable[[], mujoco.MjSpec] = get_spec) -> EntityCfg:
   """Return a fresh G1 EntityCfg."""
-  spec = get_spec()
+  spec = spec_fn()
 
   joints = get_actuated_joints()
 
@@ -163,6 +192,6 @@ def get_robot_cfg() -> EntityCfg:
   return EntityCfg(
     init_state=init_state,
     collisions=(G1_COLLISION,),
-    spec_fn=get_spec,
+    spec_fn=spec_fn,
     articulation=articulation,
   )

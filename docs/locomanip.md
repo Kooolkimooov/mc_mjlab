@@ -206,13 +206,15 @@ node creation, subscription setup, and spinning.
 
 ## g1
 
-**Current:** the `G1` profile drives MainRobot `LMC/G1` (docs/robots.md#g1)
-through the controller's `mc_mjlab-g1-setup` branch, which carries the module,
+**Current:** the `G1` profile drives MainRobot `LMC/G1_37.4kg`
+(docs/robots.md#g1_weighed_module_name) through the controller's
+`mc_mjlab-g1-setup` branch; every measurement below is from the 33.34 kg `LMC/G1`
+it drove until 2026-12-16. The branch carries the module,
 `etc/robots/g1_29dof_rev_1_0.yaml` and the `TorqueFeedforward` walking fix that
 needs [GetPDGains](coupling.md#getpdgains). Install that YAML as
 `lib/mc_controller/LocomanipController/g1_29dof_rev_1_0.yaml` beside the other
 two. `cart_init_x = 0.75` is the branch's own `obj` placement. The profile
-registers only where `LMC/G1` is installed (`registration.robot_ships_tasks`),
+registers only where that module is installed (`registration.robot_ships_tasks`),
 and with no measured wrench reaching the controller: `real_force_sensors=False`,
 since the module's force sensors are fake (docs/robots.md#g1), drops the
 hand-force feedback task and turns `controller_force_feedback` off in the demo too,

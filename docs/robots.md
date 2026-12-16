@@ -162,7 +162,8 @@ declares four fake force sensors (feet on the ankle-roll links, hands on the
 rubber-hand links), without which the controller's impedance tasks do not build;
 the real G1 has none, and mc_mujoco reports them as zero. It shares refJointOrder,
 stance, limits and URDF with `G1` (`tests/test_g1_modules.py`).
-LocomanipController takes `LMC/G1`; anything else takes `G1`. Assets link from
+LocomanipController takes a wrapper, which is `LMC/G1_37.4kg` for the locomanip
+tasks (#g1_weighed_module_name); anything else takes `G1`. Assets link from
 mc_mujoco's `g1/` share (`g1/xml/g1_29dof_rev_1_0.xml`,
 `g1/pdgains/g1_29dof_rev_1_0/`), which keys them by model, not by `<ROBOT>`.
 
@@ -194,3 +195,24 @@ changes its foot geometry (`G1_FOOT_SPHERES` raises).
 
 **History:**
 - 2026-12-03 -- added for the G1 locomanip port.
+
+## G1_WEIGHED_MODULE_NAME
+
+**Current:** `LMC/G1_37.4kg`, MainRobot of `etc/mc_rtc_g1_locomanip.yaml` and so of
+every G1 locomanip task. It is `LMC/G1` with each link's mass and inertia scaled by
+1.1217, from the URDF's 33.34 kg to the 37.4 kg the lab's G1 weighs on a scale
+(`description/src/g1_fake_ft.cpp` in LocomanipController). The simulated robot is
+scaled the same way: `get_weighed_spec` reads the total off the module
+(`robot_module.get_total_mass`), so the simulation and the controller cannot
+disagree. Every link's center of mass, the joint limits, the stance and the PD
+gains stay `G1`'s. The module keeps the name `g1_29dof_rev_1_0`, so the controller
+still reads `etc/robots/g1_29dof_rev_1_0.yaml`. `G1` and `LMC/G1` still build the
+33.34 kg robot.
+
+**Re-measure if:** the robot is weighed again, or its payload changes.
+
+**History:**
+- 2026-12-16 -- the G1 locomanip tasks moved from `LMC/G1` to this module, which
+  put `Lmc-G1-37.4Kg` in their ids. Every G1 checkpoint before it trained on
+  33.34 kg in both the simulation and the controller.
+

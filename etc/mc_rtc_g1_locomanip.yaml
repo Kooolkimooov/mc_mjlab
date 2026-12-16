@@ -1,4 +1,4 @@
-MainRobot: LMC/G1
+MainRobot: LMC/G1_37.4kg
 Enabled: LocomanipController
 Timestep: 0.002
 GUIServer:

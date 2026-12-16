@@ -305,7 +305,7 @@ From mjlab down to mc_rtc:
   and `register_mjlab_task` takes built cfgs, so `import mjlab` now builds this
   repo's env cfgs — without a sourced mc_rtc workspace mjlab's loader reports
   that as a `[WARN]` plus traceback rather than failing. Thirty-three ids register
-  where the workspace ships `LMC/G1` (its six drop otherwise),
+  where the workspace ships `LMC/G1_37.4kg` (its six drop otherwise),
   and they are all of them (six residual-balance, two zero-residual, eight locomanip --
   a demo and position residual for each of HRP5P/JVRC1/G1, and hand-force feedback
   for HRP5P/JVRC1, since G1's force sensors are fake --
